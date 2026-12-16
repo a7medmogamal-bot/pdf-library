@@ -45,6 +45,20 @@ const FONTS =
 const FAVICON =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0b0b'/%3E%3Ctext x='16' y='23' font-family='Helvetica,Arial,sans-serif' font-size='19' font-weight='700' fill='%23fff' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E";
 
+// سكربت بيشتغل قبل أول رسم — بيحدد الثيم من الاختيار المحفوظ أو من النظام،
+// عشان الصفحة ماتفتحش أبيض وتنطّ للأسود.
+const THEME_BOOT =
+  '<script>(function(){var k="bogamal-theme",t=null;try{t=localStorage.getItem(k)}catch(e){}' +
+  'if(t!=="light"&&t!=="dark"){t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light"}' +
+  'var d=document.documentElement;d.setAttribute("data-theme",t);' +
+  'var m=document.querySelector(\'meta[name="theme-color"]\');if(m){m.setAttribute("content",t==="dark"?"#0a0a0a":"#ffffff")}})();<' + '/script>';
+
+// زرار الوضع الليلي — أيقونة شمس في النهاري وقمر في الليلي
+const THEME_TOGGLE = `<button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="الوضع الليلي" title="الوضع الليلي">
+      <svg class="tt-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+      <svg class="tt-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.7 8.7 0 1 0 11 11Z"/></svg>
+    </button>`;
+
 function topbar(active) {
   const link = (href, key, label, extra = '') =>
     `<a href="${href}"${active === key ? ' class="is-active" aria-current="page"' : ''}${extra}>${label}</a>`;
@@ -57,6 +71,7 @@ function topbar(active) {
       ${link('/all/', 'all', 'كل الملفات')}
       <a href="https://bogamal.vercel.app" class="nav-out" target="_blank" rel="noopener">الموقع الأساسي<span class="arrow" aria-hidden="true">↗</span></a>
     </nav>
+    ${THEME_TOGGLE}
   </div>
 </header>`;
 }
@@ -81,13 +96,14 @@ function footer(site) {
 
 function layout({ site, title, description, active, body, bodyClass = '' }) {
   return `<!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="theme-color" content="#ffffff">
+${THEME_BOOT}
 <link rel="icon" href="${FAVICON}">
 ${FONTS}
 <link rel="stylesheet" href="/assets/styles.css">
@@ -102,6 +118,7 @@ ${topbar(active)}
 ${body}
 </main>
 ${footer(site)}
+<script src="/assets/theme.js" defer></script>
 </body>
 </html>
 `;

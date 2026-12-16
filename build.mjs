@@ -148,6 +148,7 @@ write('404.html', render404(ctx));
 // ---------- الأصول ----------
 copy(path.join(ROOT, 'src', 'styles.css'), path.join(PUBLIC, 'assets', 'styles.css'));
 copy(path.join(ROOT, 'src', 'navigator.js'), path.join(PUBLIC, 'assets', 'navigator.js'));
+copy(path.join(ROOT, 'src', 'theme.js'), path.join(PUBLIC, 'assets', 'theme.js'));
 
 for (const doc of built) {
   copy(path.join(PDF_DIR, doc.file), path.join(PUBLIC, 'files', doc.file));
