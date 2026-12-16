@@ -320,7 +320,7 @@ export function renderSubject(ctx, subject) {
 
   const block = (id, title, hint, doc) => `<section class="subject-block" id="s-${id}" aria-labelledby="s-${id}-h">
         <div class="subject-head">
-          <h2 id="s-${id}-h">${esc(title)}</h2>
+          <h2 id="s-${id}-h">${title}</h2>
           ${hint ? `<span class="subject-hint">${esc(hint)}</span>` : ''}
           <span class="count mono">${esc(doc.typeName)}</span>
         </div>
@@ -329,13 +329,25 @@ export function renderSubject(ctx, subject) {
 
   // وحدة ليها ملف لوحدها؟ كارت كامل. وحدة جوه مذكرة واحدة؟ سطر مختصر
   // من غير أي أرقام صفحات أو أسئلة، عشان مايتقراش إن الوحدة هي الملف.
+  // عنوان الوحدة: العربي في العنوان، والاسم الإنجليزي في سطر صغير تحته
+  const unitHead = (u) => {
+    const parts = String(u.title || '').split(' — ');
+    const latin = parts.filter((x) => /[A-Za-z]/.test(x)).join(' — ');
+    const arabic = parts.filter((x) => !/[A-Za-z]/.test(x)).join(' — ');
+    return {
+      h: arabic ? u.name + ' — ' + arabic : u.name,
+      sub: latin,
+    };
+  };
+
   const unitRow = (u) => {
     const lessons = (u.lessons || []).map((l) => l.title);
     const meta = lessons.length ? lessonsLabel(lessons.length) + ': ' + lessons.join('، ') : u.title;
+    const head = unitHead(u);
     return `<section class="subject-block" id="s-${u.id}" aria-labelledby="s-${u.id}-h">
         <div class="subject-head">
-          <h2 id="s-${u.id}-h">${esc(u.name)} — ${esc(u.title)}</h2>
-          <span class="subject-hint">داخل مذكرة الحفظ</span>
+          <h2 id="s-${u.id}-h">${esc(head.h)}</h2>
+          <span class="subject-hint">${esc(head.sub || 'داخل مذكرة الحفظ')}</span>
         </div>
         <ul class="rows">
           <li class="row">
@@ -352,12 +364,13 @@ export function renderSubject(ctx, subject) {
   };
 
   const blocks = [
-    booklet ? block('all', 'المذكرة الكاملة', pagesLabel(booklet.pages), booklet) : '',
+    booklet ? block('all', esc('المذكرة الكاملة'), pagesLabel(booklet.pages), booklet) : '',
     ...unitDocs.map((u) => {
       const d = docs.find((x) => x.id === u.doc);
       if (!d || !d.unitId) return unitRow(u);
       const hint = pagesLabel(d.pages) + (u.questions ? ' · ' + u.questions + ' سؤال' : '');
-      return block(u.id, u.name + ' — ' + u.title, hint, d);
+      const head = unitHead(u);
+      return block(u.id, esc(head.h) + (head.sub ? ' <span class="subject-hint">' + esc(head.sub) + '</span>' : ''), hint, d);
     }),
   ].filter(Boolean).join('\n');
 

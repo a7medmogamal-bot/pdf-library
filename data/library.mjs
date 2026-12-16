@@ -79,6 +79,76 @@ export const types = [
 
 export const units = [
   {
+    id: 'e1',
+    subject: 'english',
+    name: 'الوحدة الأولى',
+    aliases: ['الاولي', 'الاول', 'unit 1', 'unit1'],
+    title: 'Well-being — الرفاهية',
+    doc: 'english-term1',
+    lessons: [
+      { code: '1-1', title: 'Social Media and Self-Image' },
+      { code: '1-2', title: 'Exploring Modern Lifestyles' },
+      { code: '1-3', title: 'Whose Responsibility Is It?' },
+      { code: '1-4', title: 'Understanding Mental Health' },
+    ],
+  },
+  {
+    id: 'e2',
+    subject: 'english',
+    name: 'الوحدة الثانية',
+    aliases: ['التانيه', 'الثانيه', 'التاني', 'الثاني', 'unit 2', 'unit2'],
+    title: 'Experiences — الخبرات',
+    doc: 'english-term1',
+    lessons: [
+      { code: '2-1', title: 'Screen Time and Young People' },
+      { code: '2-2', title: 'Creative Arts as Leisure Activities' },
+      { code: '2-3', title: 'Sport and Physical Activity as Leisure' },
+      { code: '2-4', title: 'Not Exactly a Relaxing Day' },
+    ],
+  },
+  {
+    id: 'e3',
+    subject: 'english',
+    name: 'الوحدة الثالثة',
+    aliases: ['التالته', 'الثالثه', 'التالت', 'الثالث', 'unit 3', 'unit3'],
+    title: 'Identity — الهوية',
+    doc: 'english-term1',
+    lessons: [
+      { code: '3-1', title: 'Sites of Memory' },
+      { code: '3-2', title: 'The Museum as a Storyteller' },
+      { code: '3-3', title: 'The Viral Past' },
+      { code: '3-4', title: 'Social Media and Historical Events' },
+    ],
+  },
+  {
+    id: 'e4',
+    subject: 'english',
+    name: 'الوحدة الرابعة',
+    aliases: ['الرابعه', 'الرابع', 'unit 4', 'unit4'],
+    title: 'Consumption and Choice — الاستهلاك والاختيار',
+    doc: 'english-term1',
+    lessons: [
+      { code: '4-1', title: 'Food Waste' },
+      { code: '4-2', title: 'Beyond the Brand' },
+      { code: '4-3', title: 'Digital Consumption' },
+      { code: '4-4', title: 'Black Friday and Sales Culture' },
+    ],
+  },
+  {
+    id: 'e5',
+    subject: 'english',
+    name: 'الوحدة الخامسة',
+    aliases: ['الخامسه', 'الخامس', 'unit 5', 'unit5'],
+    title: 'Sharing the Planet — مشاركة الكوكب',
+    doc: 'english-term1',
+    lessons: [
+      { code: '5-1', title: 'The Climate Crisis' },
+      { code: '5-2', title: 'Renewable Energy' },
+      { code: '5-3', title: 'Greening Projects in Egypt' },
+      { code: '5-4', title: 'Individual and Collective Actions' },
+    ],
+  },
+  {
     id: 'h1',
     subject: 'history',
     questions: 40,
@@ -192,6 +262,19 @@ export const units = [
 // ============================================================
 
 export const documents = [
+  // ---------- الإنجليزي: مذكرة واحدة للترم كله ----------
+  {
+    id: 'english-term1',
+    stage: 'sec2',
+    subject: 'english',
+    type: 'note',
+    unit: 'الوحدات ١–٥',
+    order: 1,
+    title: 'مذكرة اللغة الإنجليزية — المهارات والقواعد والمفردات',
+    desc: 'الوحدات الخمس كاملة: قواعد مشروحة بلا معلّم، مفردات كل وحدة، قراءة وكتابة، تدريبات ومفتاح إجابات. ومعها بنك مهارات، ورواية The Lost World، وامتحان تجريبي كامل.',
+    file: 'english-term1.pdf',
+    updated: '2026-12-16',
+  },
   // ---------- التاريخ: مذكرة واحدة للترم كله ----------
   {
     id: 'history-term1',
