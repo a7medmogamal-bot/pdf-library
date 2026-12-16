@@ -131,10 +131,16 @@ ${footer(site)}
 `;
 }
 
+// بديل الغلاف: بلاطة طباعية بالأبيض والأسود والأحمر لو الملف ملوش صفحة غلاف
+function coverTile(doc, small) {
+  const title = small ? '' : `<span class="cb-title">${esc(doc.title)}</span>`;
+  return `<span class="cover-blank" aria-hidden="true"><span class="cb-brand">BOGAMAL<i class="cb-dot"></i></span><span class="cb-rule"></span>${title}</span>`;
+}
+
 function docCard(doc) {
   const cover = doc.cover
     ? `<img src="${doc.cover}" alt="غلاف ${esc(doc.title)}" loading="lazy" decoding="async" width="248" height="351">`
-    : `<span class="cover-blank" aria-hidden="true">PDF</span>`;
+    : coverTile(doc);
   return `<a class="doc-card" href="${doc.url}">
     <span class="doc-cover">${cover}</span>
     <span class="doc-body">
@@ -422,7 +428,7 @@ export function renderDoc(ctx, doc) {
   const related = documents.filter((d) => d.subject === doc.subject && d.id !== doc.id).slice(0, 3);
   const cover = doc.cover
     ? `<img src="${doc.cover}" alt="غلاف ${esc(doc.title)}" width="595" height="842" decoding="async">`
-    : `<span class="cover-blank" aria-hidden="true">PDF</span>`;
+    : coverTile(doc);
 
   return layout({
     site,
@@ -510,7 +516,7 @@ export function renderAll(ctx) {
             .map(
               (d) => `<li class="row">
             <a class="row-main" href="${d.url}">
-              <span class="row-cover">${d.cover ? `<img src="${d.cover}" alt="" loading="lazy" width="60" height="85">` : '<span class="cover-blank" aria-hidden="true">PDF</span>'}</span>
+              <span class="row-cover">${d.cover ? `<img src="${d.cover}" alt="" loading="lazy" width="60" height="85">` : coverTile(d, true)}</span>
               <span class="row-text">
                 <span class="row-title">${esc(d.title)}</span>
                 <span class="row-meta">${esc(d.stageShort)} · ${esc(d.typeName)} · ${pagesLabel(d.pages)} · ${num(d.size)}</span>
