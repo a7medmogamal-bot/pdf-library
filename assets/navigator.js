@@ -759,7 +759,8 @@
         subjects.map(function (s) { return s.name + ' (' + unitsLabel(s.units.length) + ')'; }).join('، ') + '.' };
     }
     var rawTokens = ' ' + toks(p.raw).join(' ') + ' ';
-    if (wantsAll(p.qt) || / (كل حاجه|كل حاجة|كل الملفات|كلهم|الكل) /.test(rawTokens)) {
+    var allShapes = /(كل المذكرات|كل الكتب|كل الملفات|اعرض المذكرات|اعرض الكتب|المذكرات كلها|الكتب كلها|المذكرات اللي عندك|الكتب اللي عندك|قولي المذكرات|هات المذكرات|هات الكتب)/;
+    if (!p.want.count && (allShapes.test(norm(p.raw)) || wantsAll(p.qt) || / (كل حاجه|كل حاجة|كل الملفات|كلهم|الكل) /.test(rawTokens))) {
       return { text: 'المكتبة فيها ' + data.documents.length + ' مذكرات:\n' +
         data.documents.map(function (d) { return '• ' + d.title + ' (' + pagesLabel(d.pages) + ')'; }).join('\n'), doc: null, listAll: true };
     }
@@ -1153,7 +1154,7 @@
     var text = String(raw || '').trim();
     if (!text) return;
     var nraw0 = ' ' + norm(text) + ' ';
-    if (/( كل حاجه | كل حاجة | كل الملفات | كلهم | الكل )/.test(nraw0)) {
+    if (/( كل حاجه | كل حاجة | كل الملفات | كلهم | الكل | كل المذكرات | كل الكتب | المذكرات كلها | الكتب كلها | اعرض المذكرات | اعرض الكتب )/.test(nraw0)) {
       addUser(text);
       return say('المكتبة فيها ' + data.documents.length + ' مذكرات:\n' +
         data.documents.map(function (d) { return '• ' + d.title + ' (' + pagesLabel(d.pages) + ')'; }).join('\n'));
