@@ -306,6 +306,19 @@ export const documents = [
     facts: ['3 وحدات', '12 درسًا', '125 تدريبًا'],
     updated: '2026-12-16',
   },
+  {
+    id: 'english-skills-term1',
+    stage: 'sec2',
+    subject: 'english',
+    type: 'note',
+    unit: 'الوحدات 1-5',
+    order: 3,
+    title: 'مذكرة المهارات',
+    desc: 'المهارات الثمانية بالشرح والأمثلة المحلولة، من غير تدريبات.',
+    file: 'english-skills-term1.pdf',
+    facts: ['8 مهارات'],
+    updated: '2026-12-16',
+  },
   // ---------- التاريخ: مذكرة واحدة للترم كله ----------
   {
     id: 'history-term1',
