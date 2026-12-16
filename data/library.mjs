@@ -36,9 +36,34 @@ export const stages = [
   },
 ];
 
-// المواد — مادة ٢ث واحدة: البرمجة والذكاء الاصطناعي، والوحدات جواها
+// المواد — كل مادة فوق مذكراتها. المادة اللي ملهاش ملفات مابتظهرش،
+// فأول ما ينزل ملف لمادة جديدة بتظهر لوحدها من غير أي كود.
+// aliases: الكلمات اللي المساعد بيتعرف بيها على المادة في النص الحر.
 export const subjects = [
-  { id: 'progai', name: 'البرمجة والذكاء الاصطناعي', hint: 'الوحدات ١–٤' },
+  {
+    id: 'progai',
+    short: 'برمجة',
+    name: 'البرمجة والذكاء الاصطناعي',
+    hint: 'الوحدات ١–٤',
+    blurb: 'مذكرة الحفظ الكاملة، وحل ومراجعة لكل وحدة.',
+    aliases: ['برمجه', 'برمجة', 'تكنولوجيا', 'كود', 'بروجرام', 'programming', 'ai', 'ذكاء اصطناعي', 'الذكاء الاصطناعي'],
+  },
+  {
+    id: 'history',
+    short: 'تاريخ',
+    name: 'التاريخ',
+    hint: 'الترم الأول',
+    blurb: 'مذكرة التاريخ للترم الأول.',
+    aliases: ['تاريخ', 'history', 'هيستوري'],
+  },
+  {
+    id: 'english',
+    short: 'إنجليزي',
+    name: 'الإنجليزي',
+    hint: 'الترم الأول',
+    blurb: 'مذكرة الإنجليزي — المهارات والجرامر.',
+    aliases: ['انجليزي', 'إنجليزي', 'english', 'انجلش', 'لغة انجليزية', 'الانجليزي'],
+  },
 ];
 
 export const types = [
@@ -55,7 +80,9 @@ export const types = [
 export const units = [
   {
     id: 'u1',
+    subject: 'progai',
     name: 'الوحدة الأولى',
+    aliases: ['الاولي', 'الاول', 'اولي', 'الاوله', '1'],
     title: 'تكنولوجيا المعلومات والمجتمع',
     doc: 'progai-exam-u1',
     questions: 50,
@@ -68,7 +95,9 @@ export const units = [
   },
   {
     id: 'u2',
+    subject: 'progai',
     name: 'الوحدة الثانية',
+    aliases: ['التانيه', 'الثانيه', 'التاني', 'الثاني', '2'],
     title: 'الأمن السيبراني',
     doc: 'progai-exam-u2',
     questions: 35,
@@ -80,7 +109,9 @@ export const units = [
   },
   {
     id: 'u3',
+    subject: 'progai',
     name: 'الوحدة الثالثة',
+    aliases: ['التالته', 'الثالثه', 'التالت', 'الثالث', '3'],
     title: 'تطبيقات الويب',
     doc: 'progai-exam-u3',
     questions: 36,
@@ -92,7 +123,9 @@ export const units = [
   },
   {
     id: 'u4',
+    subject: 'progai',
     name: 'الوحدة الرابعة',
+    aliases: ['الرابعه', 'الرابع', 'رابع', '4'],
     title: 'تصميم الويب والوسائط',
     doc: 'progai-exam-u4',
     questions: 44,
@@ -131,6 +164,7 @@ export const documents = [
   {
     id: 'progai-exam-u1',
     stage: 'sec2',
+    unitId: 'u1',
     subject: 'progai',
     type: 'note',
     unit: 'الوحدة الأولى',
@@ -144,6 +178,7 @@ export const documents = [
   {
     id: 'progai-exam-u2',
     stage: 'sec2',
+    unitId: 'u2',
     subject: 'progai',
     type: 'note',
     unit: 'الوحدة الثانية',
@@ -157,6 +192,7 @@ export const documents = [
   {
     id: 'progai-exam-u3',
     stage: 'sec2',
+    unitId: 'u3',
     subject: 'progai',
     type: 'note',
     unit: 'الوحدة الثالثة',
@@ -170,6 +206,7 @@ export const documents = [
   {
     id: 'progai-exam-u4',
     stage: 'sec2',
+    unitId: 'u4',
     subject: 'progai',
     type: 'note',
     unit: 'الوحدة الرابعة',

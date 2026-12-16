@@ -1,9 +1,9 @@
 // ============================================================
 //  navigator.js — مساعد المكتبة
-//  بيسأل سؤالين بالكتير: عايز إيه، وأنهي وحدة.
-//  بيقرأ من #library-data اللي بيتولد من data/library.mjs،
-//  وبيطابق النص الحر بكلمات الوحدات والدروس — مفيش تخمين:
-//  اللي مش في البيانات بيقول مش عنده ويوري القايمة.
+//  بيسأل سؤالين بالكتير: مادة إيه، وبعدها إيه اللي جواها.
+//  كل حاجة بتتقرأ من #library-data اللي بيتولد من data/library.mjs،
+//  فالمواد والوحدات وكلماتها بتيجي من الداتا — مش من الكود.
+//  مفيش تخمين: اللي مش في البيانات بيقول مش عنده ويوري القايمة.
 // ============================================================
 (function () {
   'use strict';
@@ -20,17 +20,20 @@
   var data = JSON.parse(dataEl.textContent);
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  var unitById = {};
+  var subjects = (data.subjects || []).filter(function (s) { return s.count > 0; });
+  var subjectById = {};
   var docById = {};
-  var docOfUnit = {};
-  var typeById = {};
-  data.units.forEach(function (u) { unitById[u.id] = u; docOfUnit[u.id] = docById[u.doc]; });
+  var unitById = {};
   data.documents.forEach(function (d) { docById[d.id] = d; });
-  data.types.forEach(function (t) { typeById[t.id] = t; });
-
-  var BOOKLET = data.documents.filter(function (d) { return d.type === 'note'; })[0] || data.documents[0];
-  var ordered = data.documents.slice();
-  var unitOrder = data.units.map(function (u) { return u.id; });
+  subjects.forEach(function (s) {
+    subjectById[s.id] = s;
+    s.units = (s.units || []).filter(function (u) { return docById[u.doc]; });
+    s.units.forEach(function (u) { u.subject = s.id; unitById[u.id] = u; });
+    s.booklet = null;
+    data.documents.forEach(function (d) {
+      if (d.subject === s.id && !d.unitId) s.booklet = d;
+    });
+  });
 
   // ---------- helpers ----------
   function el(tag, cls, text) {
@@ -60,6 +63,12 @@
     if (n <= 10) return n + ' دروس';
     return n + ' درس';
   }
+  function unitsLabel(n) {
+    if (n === 1) return 'وحدة واحدة';
+    if (n === 2) return 'وحدتين';
+    if (n <= 10) return n + ' وحدات';
+    return n + ' وحدة';
+  }
   function questionsLabel(n) {
     if (n === 1) return 'سؤال واحد';
     if (n === 2) return 'سؤالين';
@@ -74,7 +83,6 @@
   }
 
   // ---------- مطابقة العربي ----------
-  // شيل التشكيل والتطويل، وحّد الألف والياء والتاء، حوّل الأرقام العربي
   function norm(s) {
     return String(s || '')
       .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
@@ -90,44 +98,52 @@
       .trim();
   }
   function hasAny(t, list) {
-    for (var i = 0; i < list.length; i++) if (t.indexOf(list[i]) !== -1) return true;
+    for (var i = 0; i < list.length; i++) if (list[i] && t.indexOf(norm(list[i])) !== -1) return true;
     return false;
   }
+  function matchesWord(t, w) {
+    var n = norm(w);
+    if (!n) return false;
+    if (/^[0-9]+$/.test(n)) return new RegExp('(^| )' + n + '( |$)').test(t);
+    return t.indexOf(n) !== -1;
+  }
 
-  var UNIT_WORDS = {
-    u1: ['الاولي', 'الاول', 'اولي', 'الاوله', 'واحد', 'واحده', '1'],
-    u2: ['التانيه', 'الثانيه', 'التاني', 'الثاني', 'تاني', 'تانيه', 'اتنين', 'تنين', '2'],
-    u3: ['التالته', 'الثالثه', 'التالت', 'الثالث', 'تالت', 'تالته', 'تلاته', '3'],
-    u4: ['الرابعه', 'الرابع', 'رابع', 'رابعه', 'اربعه', 'اربع', '4'],
-  };
-  var ALL_WORDS = ['كلهم', 'كل الوحدات', 'الوحدات كلها', 'كل حاجه', 'كل الملفات', 'الخمسه', 'الكل'];
+  // المادة من كلماتها اللي في الداتا
+  function subjectFromText(t) {
+    for (var i = 0; i < subjects.length; i++) {
+      var s = subjects[i];
+      var words = [s.name, s.short].concat(s.aliases || []);
+      for (var j = 0; j < words.length; j++) if (matchesWord(t, words[j])) return s.id;
+    }
+    return null;
+  }
 
-  var MEMO_WORDS = ['مذاكره', 'ذاكره', 'ذاكر', 'حفظ', 'احفظ', 'الحفظ', 'مذكره', 'المذكره', 'ملخص', 'الملخص', 'كتاب', 'الكتاب'];
-  var PAPER_WORDS = ['سؤال', 'سوال', 'اسئله', 'اساله', 'حل', 'حلول', 'اجابه', 'اجابات', 'امتحان', 'اختبار', 'تقييم',
-    'تمارين', 'تدريب', 'مراجعه', 'راجع', 'راجعه', 'ورقه', 'ورق'];
-
-  function unitFromText(t) {
-    for (var i = 0; i < unitOrder.length; i++) {
-      var id = unitOrder[i];
-      var words = UNIT_WORDS[id] || [];
+  // الوحدة من كلماتها اللي في الداتا، جوّه المادة لو اتحددت
+  function unitFromText(t, subjectId) {
+    var pool = subjectId ? (subjectById[subjectId] || {}).units || [] : allUnits();
+    for (var i = 0; i < pool.length; i++) {
+      var u = pool[i];
+      var words = [u.name].concat(u.aliases || []);
       for (var j = 0; j < words.length; j++) {
-        var w = words[j];
-        // الأرقام لازم تكون كلمة لوحدها عشان "1" ماتطابقش جوّه كلام
-        var re = /^[0-9]+$/.test(w) ? new RegExp('(^| )' + w + '( |$)') : null;
-        if (re ? re.test(t) : t.indexOf(w) !== -1) return id;
+        if (matchesWord(t, words[j])) return u;
       }
     }
     return null;
   }
-  function intentFromText(t) {
-    if (hasAny(t, MEMO_WORDS)) return 'memo';
-    if (hasAny(t, PAPER_WORDS)) return 'paper';
-    return null;
+  function allUnits() {
+    var out = [];
+    subjects.forEach(function (s) { s.units.forEach(function (u) { out.push(u); }); });
+    return out;
   }
-  function wantsAll(t) { return hasAny(t, ALL_WORDS); }
+  function wantsAll(t) {
+    return hasAny(t, ['كلهم', 'كل الوحدات', 'الوحدات كلها', 'كل حاجه', 'كل الملفات', 'الكل', 'المذكره الكامله']);
+  }
+  var PAPER_WORDS = ['سؤال', 'سوال', 'اسئله', 'اساله', 'حل', 'حلول', 'اجابه', 'اجابات', 'امتحان', 'اختبار',
+    'تقييم', 'تمارين', 'تدريب', 'مراجعه', 'راجع', 'راجعه', 'ورقه', 'ورق'];
+  var MEMO_WORDS = ['مذاكره', 'ذاكره', 'ذاكر', 'حفظ', 'احفظ', 'الحفظ', 'مذكره', 'المذكره', 'ملخص', 'الملخص', 'كتاب', 'الكتاب', 'الكامله'];
 
   // ---------- رسائل المساعد ----------
-  var GREETING = 'أهلاً، أنا مساعد المكتبة. سؤالين بالكتير وأوصّلك للمذكرة الصح. اكتب أو اختار.';
+  var GREETING = 'أهلاً، أنا مساعد المكتبة. سؤالين بالكتير: مادة إيه، وبعدها إيه اللي جواها. اكتب أو اختار.';
 
   function addUser(text) {
     var msg = el('div', 'msg msg-user');
@@ -153,7 +169,7 @@
     log.appendChild(msg);
     scrollDown(msg);
     if (fast) return Promise.resolve(msg);
-    return wait(360).then(function () { bubble.textContent = text; scrollDown(msg); return msg; });
+    return wait(340).then(function () { bubble.textContent = text; scrollDown(msg); return msg; });
   }
 
   function choose(items, fast) {
@@ -180,7 +196,7 @@
       });
       log.appendChild(grid);
       scrollDown(grid);
-      pending = { resolve: resolve, buttons: buttons, grid: grid, kind: items.kind };
+      pending = { resolve: resolve, grid: grid };
     });
   }
 
@@ -188,11 +204,13 @@
   function paintProgress(now) {
     if (!prog) return;
     prog.innerHTML = '';
-    var memo = answers.intent === 'memo';
-    var list = [
-      { n: '١', label: 'عايز إيه', done: !!answers.intent, now: now === 'intent' },
-      { n: '٢', label: memo ? 'المذكرة كلها' : 'أنهي وحدة', done: memo || !!answers.unit, now: now === 'unit', skip: memo },
-    ];
+    var one = subjects.length > 1;
+    var list = one
+      ? [
+          { n: '١', label: 'المادة', done: !!answers.subject, now: now === 'subject' },
+          { n: '٢', label: 'اللي جواها', done: !!answers.item, now: now === 'item' },
+        ]
+      : [{ n: '١', label: 'اللي جواها', done: !!answers.item, now: now === 'item' }];
     list.forEach(function (s) {
       var c = el('span', 'prog-step' + (s.done ? ' is-done' : '') + (s.now ? ' is-now' : ''));
       c.appendChild(el('span', 'prog-n', s.n));
@@ -202,47 +220,56 @@
     if (backBtn) backBtn.hidden = steps.length === 0;
   }
 
-  // ---------- أسئلة المحتوى (من المانيفست، مش تخمين) ----------
-  function unitLine(u) {
-    return u.name + ' · ' + u.title;
-  }
+  // ---------- أسئلة المحتوى (من الداتا، مش تخمين) ----------
+  function unitLine(u) { return u.name + ' — ' + u.title; }
   function lessonsList(u) {
-    return u.lessons.map(function (l) { return l.title; }).join(' · ');
+    return (u.lessons || []).map(function (l) { return l.title; }).join(' · ');
   }
   function answerQuestion(t) {
     if (!hasAny(t, ['كام', 'عدد', 'ايه', 'انهي', 'محتويات', 'ايه اللي'])) return null;
-    var unitId = unitFromText(t);
-    var unit = unitId ? unitById[unitId] : null;
+    if (hasAny(t, ['كام ملف', 'عدد الملفات'])) {
+      return 'المكتبة فيها ' + data.documents.length + ' مذكرات في ' + subjects.length + ' مواد: ' +
+        subjects.map(function (s) { return s.name + ' (' + s.count + ')'; }).join('، ') + '.';
+    }
+
+    var subjectId = subjectFromText(t) || answers.subject;
+    var unit = unitFromText(t, subjectId || null);
+    if (!unit && !subjectId) return null;
+    var subject = subjectId ? subjectById[subjectId] : null;
+    if (unit) subject = subjectById[unit.subject];
     var doc = unit ? docById[unit.doc] : null;
-    var memo = hasAny(t, MEMO_WORDS) || (!unit && hasAny(t, ['المذكره', 'مذكره', 'الحفظ', 'الكتاب']));
 
     var asksLessons = hasAny(t, ['الدروس', 'دروس', 'درس']) && hasAny(t, ['ايه', 'انهي', 'محتويات', 'اسامي', 'اسم']);
     var asksLessonsN = hasAny(t, ['كام درس', 'عدد الدروس']);
     var asksPages = hasAny(t, ['صفحه', 'صفحات']);
     var asksQuestions = hasAny(t, ['سؤال', 'سوال', 'اسئله', 'اساله']);
-    var asksFiles = hasAny(t, ['كام ملف', 'عدد الملفات']);
+    var memo = hasAny(t, MEMO_WORDS);
 
-    if (asksFiles) {
-      return 'المكتبة فيها ' + data.documents.length + ' مذكرات للترم الأول: مذكرة الحفظ، ومذكرة لكل وحدة من الأربع.';
+    if (unit) {
+      if (asksPages) return subject.name + ' · ' + unitLine(unit) + ' — ' + pagesLabel(doc.pages) +
+        (unit.questions ? '، ' + questionsLabel(unit.questions) + ' بإجاباتها.' : '.');
+      if (asksQuestions) return subject.name + ' · ' + unitLine(unit) + ' فيها ' + questionsLabel(unit.questions) +
+        '، كلهم بإجابة نموذجية في نفس الملف.';
+      if (asksLessonsN) return subject.name + ' · ' + unitLine(unit) + ' فيها ' + lessonsLabel(unit.lessons.length) + '.';
+      if (asksLessons) return subject.name + ' · ' + unitLine(unit) + ' — ' + lessonsLabel(unit.lessons.length) + ': ' + lessonsList(unit) + '.';
+      return null;
     }
-    if (unit && asksPages) return unitLine(unit) + ' — ' + pagesLabel(doc.pages) + '، ' + questionsLabel(unit.questions) + ' بإجاباتها.';
-    if (unit && asksQuestions) return unitLine(unit) + ' فيها ' + questionsLabel(unit.questions) + '، كلهم بإجابة نموذجية في نفس الملف.';
-    if (unit && asksLessonsN) return unitLine(unit) + ' فيها ' + lessonsLabel(unit.lessons.length) + '.';
-    if (unit && asksLessons) return unitLine(unit) + ' — ' + lessonsLabel(unit.lessons.length) + ': ' + lessonsList(unit) + '.';
-    if (unit) return null;
 
-    var totalLessons = data.units.reduce(function (n, u) { return n + u.lessons.length; }, 0);
-    if (asksPages && memo) return 'مذكرة الحفظ ' + pagesLabel(BOOKLET.pages) + '، ' + lessonsLabel(totalLessons) + ' في ' + data.units.length + ' وحدات.';
-    if (asksQuestions && memo) return 'مذكرة الحفظ فيها ' + questionsLabel(BOOKLET.questions) + '، ومذكرة كل وحدة فيها أسئلة الوحدة بإجاباتها.';
-    if (asksLessonsN && memo) return 'مذكرة الحفظ فيها ' + lessonsLabel(totalLessons) + ' موزعة على ' + data.units.length + ' وحدات: ' +
-      data.units.map(function (u) { return u.lessons.length; }).join(' / ') + '.';
-    if (asksLessons && memo) {
-      return 'مذكرة الحفظ ' + lessonsLabel(totalLessons) + ' على ' + data.units.length + ' وحدات: ' +
-        data.units.map(function (u) { return u.name + ' — ' + lessonsList(u); }).join('، و');
+    // سؤال على مستوى المادة
+    var booklet = subject.booklet;
+    var totalLessons = subject.units.reduce(function (n, u) { return n + (u.lessons || []).length; }, 0);
+    if (asksPages && memo && booklet) return subject.name + ' — ' + booklet.title + ': ' + pagesLabel(booklet.pages) + '.';
+    if (asksQuestions && memo && booklet) return subject.name + ' — ' + booklet.title + ' فيها ' + questionsLabel(booklet.questions) + '.';
+    if (asksLessonsN && memo) return subject.name + ' فيها ' + lessonsLabel(totalLessons) + ' على ' + unitsLabel(subject.units.length) + '.';
+    if (asksLessons && memo && totalLessons) {
+      return subject.name + ' — ' + lessonsLabel(totalLessons) + ' على ' + unitsLabel(subject.units.length) + ': ' +
+        subject.units.map(function (u) { return u.name + ' (' + (u.lessons || []).length + ')'; }).join('، ');
     }
-    if (asksPages) {
-      return 'المذكرة الكاملة ' + pagesLabel(BOOKLET.pages) + '، ومذكرات الوحدات: ' +
-        data.units.map(function (u) { return u.name.replace('الوحدة ', '') + ' ' + (docById[u.doc] || {}).pages; }).join(' / ') + ' صفحة.';
+    if (asksPages && booklet) return subject.name + ' — المذكرة الكاملة ' + pagesLabel(booklet.pages) + '، ومذكرات الوحدات: ' +
+      subject.units.map(function (u) { return u.name.replace('الوحدة ', '') + ' ' + docById[u.doc].pages; }).join(' / ') + ' صفحة.';
+    if (asksLessons || asksLessonsN) {
+      return subject.name + ' فيها ' + unitsLabel(subject.units.length) + ': ' +
+        subject.units.map(function (u) { return u.name + ' — ' + u.title; }).join('، ') + '.';
     }
     return null;
   }
@@ -286,20 +313,19 @@
     return card;
   }
 
+  // الحركة الجوّا: من الوحدة للوحدة اللي جنبها في نفس المادة بس
   function neighbours(doc) {
     var out = [];
-    if (doc.id === BOOKLET.id) {
-      var first = docById[unitById[unitOrder[0]].doc];
-      if (first) out.push({ label: 'ابدأ بالوحدة الأولى', doc: first });
+    var subject = subjectById[doc.subject];
+    if (!subject) return out;
+    if (!doc.unitId) {
+      if (subject.units[0]) out.push({ label: 'ابدأ بالوحدة الأولى', doc: docById[subject.units[0].doc] });
       return out;
     }
-    for (var i = 0; i < data.units.length; i++) {
-      if (data.units[i].doc !== doc.id) continue;
-      if (i > 0) out.push({ label: 'الوحدة اللي قبلها', doc: docById[data.units[i - 1].doc] });
-      if (i < data.units.length - 1) out.push({ label: 'الوحدة اللي بعدها', doc: docById[data.units[i + 1].doc] });
-      if (i === 0) out.push({ label: 'المذكرة الكاملة', doc: BOOKLET });
-      break;
-    }
+    var i = subject.units.findIndex(function (u) { return u.doc === doc.id; });
+    if (i > 0) out.push({ label: 'الوحدة اللي قبلها', doc: docById[subject.units[i - 1].doc] });
+    if (i > -1 && i < subject.units.length - 1) out.push({ label: 'الوحدة اللي بعدها', doc: docById[subject.units[i + 1].doc] });
+    if (i === 0 && subject.booklet) out.push({ label: 'المذكرة الكاملة', doc: subject.booklet });
     return out.filter(function (x) { return !!x.doc; });
   }
 
@@ -314,10 +340,7 @@
         next.forEach(function (n) {
           var b = el('button', 'btn btn-ghost btn-sm', n.label);
           b.type = 'button';
-          b.addEventListener('click', function () {
-            addUser(n.label);
-            showResult(n.doc);
-          });
+          b.addEventListener('click', function () { addUser(n.label); showResult(n.doc); });
           row.appendChild(b);
         });
         log.appendChild(row);
@@ -330,13 +353,14 @@
     });
   }
 
-  // ---------- الأسئلة ----------
+  // ---------- الحالة ----------
   var steps = [];
-  var answers = { intent: null, unit: null };
+  var answers = { subject: null, item: null };
   var pending = null;
   var asking = null;
-  var preUnit = null;
-  var echoUnit = false;
+  var preSubject = null;
+  var preItem = null;
+  var echoNext = false;
 
   function closePending() {
     if (pending && pending.grid) pending.grid.remove();
@@ -344,117 +368,125 @@
     asking = null;
   }
 
-  function intentLabel(v) {
-    if (v === 'memo') return 'مذاكرة وحفظ';
-    if (v === 'cram') return 'مراجعة قبل امتحان';
-    return 'حل أسئلة ومراجعة';
-  }
-  function unitLabel(v) {
-    if (v === 'all') return 'كل الوحدات';
-    return unitById[v] ? unitById[v].name : v;
-  }
-
-  function askIntent() {
-    return say('إيه اللي محتاجه؟').then(function () {
-      paintProgress('intent');
-      asking = 'intent';
-      var items = [
-        { value: 'memo', label: 'مذاكرة وحفظ', hint: 'مذكرة الحفظ — ' + data.units.length + ' وحدات', count: pagesLabel(BOOKLET.pages) },
-        { value: 'paper', label: 'حل أسئلة ومراجعة', hint: 'أسئلة كل وحدة بإجاباتها النموذجية', count: data.units.length + ' ورقات' },
-        { value: 'cram', label: 'مراجعة قبل امتحان', hint: 'ورقة الوحدة: الدروس والأسئلة', count: data.units.length + ' ورقات' },
-      ];
-      items.kind = 'intent';
-      return choose(items);
-    });
-  }
-
-  function askUnit() {
-    return say('أنهي وحدة؟').then(function () {
-      paintProgress('unit');
-      asking = 'unit';
-      var items = data.units.map(function (u) {
-        var d = docById[u.doc];
+  function askSubject() {
+    return say('مادة إيه؟').then(function () {
+      paintProgress('subject');
+      asking = 'subject';
+      var items = subjects.map(function (s) {
         return {
-          value: u.id,
-          label: u.name + ' — ' + u.title,
-          hint: pagesLabel(d.pages) + ' · ' + questionsLabel(u.questions),
+          value: s.id,
+          label: s.name,
+          hint: s.blurb || s.hint || '',
+          count: s.count + ' ملف',
         };
       });
-      items.push({ value: 'all', label: 'كل الوحدات', hint: 'أعرض الأربع وأنا أختار' });
-      items.kind = 'unit';
+      items.kind = 'subject';
       return choose(items);
     });
   }
 
-  function deliverUnit(unitId, fast) {
-    if (unitId === 'all') {
-      return say('دي الأربع ورقات — اختار واحدة:', fast).then(function () {
-        asking = 'unit';
-        var items = data.units.map(function (u) {
-          var d = docById[u.doc];
-          return { value: u.id, label: u.name + ' — ' + u.title, hint: pagesLabel(d.pages) + ' · ' + questionsLabel(u.questions) };
+  function askItem(subjectId) {
+    var s = subjectById[subjectId];
+    return say('إيه اللي محتاجه في ' + s.name + '؟').then(function () {
+      paintProgress('item');
+      asking = 'item';
+      var items = [];
+      if (s.booklet) {
+        items.push({
+          value: 'booklet',
+          label: 'المذكرة الكاملة',
+          hint: s.booklet.title,
+          count: pagesLabel(s.booklet.pages),
         });
-        items.kind = 'unit';
+      }
+      s.units.forEach(function (u) {
+        items.push({
+          value: u.id,
+          label: u.name + ' — ' + u.title,
+          hint: pagesLabel(docById[u.doc].pages) + (u.questions ? ' · ' + questionsLabel(u.questions) : ''),
+        });
+      });
+      items.push({ value: 'all', label: 'كل ملفات ' + s.name, hint: 'أعرضهم وأنا أختار' });
+      items.kind = 'item';
+      return choose(items);
+    });
+  }
+
+  function deliverItem(subjectId, itemValue, fast) {
+    var s = subjectById[subjectId];
+    if (itemValue === 'all') {
+      return say('دي كل ملفات ' + s.name + ' — اختار واحدة:', fast).then(function () {
+        asking = 'item';
+        var items = data.documents.filter(function (d) { return d.subject === subjectId; }).map(function (d) {
+          return { value: d.id, label: d.title, hint: pagesLabel(d.pages) + ' · ' + d.size };
+        });
+        items.kind = 'item';
         return choose(items, fast);
-      }).then(function (picked) {
-        steps[1] = picked;
-        answers.unit = picked;
-        return showResult(docById[unitById[picked].doc], fast);
+      }).then(function (docId) {
+        return showResult(docById[docId], fast);
       });
     }
-    return showResult(docById[unitById[unitId].doc], fast);
+    if (itemValue === 'booklet') {
+      return s.booklet ? showResult(s.booklet, fast) : askItem(subjectId);
+    }
+    var unit = unitById[itemValue];
+    return unit ? showResult(docById[unit.doc], fast) : askItem(subjectId);
   }
 
   async function run(fast) {
     log.innerHTML = '';
-    answers = { intent: null, unit: null };
+    answers = { subject: null, item: null };
     pending = null;
     asking = null;
-    preUnit = null;
-    echoUnit = false;
     paintProgress(null);
     await say(GREETING, fast);
 
     var picked;
     if (steps[0]) {
-      answers.intent = steps[0];
-      if (!fast) addUser(intentLabel(steps[0]));
-      paintProgress(null);
-    } else {
-      picked = await askIntent();
-      if (!picked) return;
-      if (picked === '__abort__') return;
+      answers.subject = steps[0];
+      if (!fast) addUser(subjectById[steps[0]].name);
+    } else if (subjects.length > 1) {
+      picked = await askSubject();
+      if (!picked || picked === '__abort__') return;
       if (picked.docId) { steps = []; return showResult(docById[picked.docId], fast); }
-      answers.intent = picked;
+      answers.subject = picked;
       steps[0] = picked;
-      paintProgress(null);
+    } else {
+      answers.subject = subjects[0].id;
+      steps[0] = subjects[0].id;
     }
+    paintProgress(null);
 
-    if (preUnit) { steps[1] = preUnit; preUnit = null; }
-    if (answers.intent === 'memo') return showResult(BOOKLET, fast);
+    if (preSubject && preSubject !== answers.subject) {
+      answers.subject = preSubject;
+      steps[0] = preSubject;
+      preSubject = null;
+      steps[1] = null;
+    }
 
     if (steps[1]) {
-      answers.unit = steps[1];
-      if (!fast && !echoUnit) addUser(unitLabel(steps[1]));
-      echoUnit = false;
+      answers.item = steps[1];
+      if (!fast && !echoNext) addUser(steps[1] === 'booklet' ? 'المذكرة الكاملة' : (unitById[steps[1]] || {}).name || '');
+      echoNext = false;
       paintProgress(null);
-      return deliverUnit(answers.unit, fast);
+      return deliverItem(answers.subject, answers.item, fast);
     }
-    picked = await askUnit();
-    if (!picked) return;
-    if (picked === '__abort__') return;
+    if (preItem) { steps[1] = preItem; preItem = null; return deliverItem(answers.subject, steps[1], fast); }
+
+    picked = await askItem(answers.subject);
+    if (!picked || picked === '__abort__') return;
     if (picked.docId) { steps = []; return showResult(docById[picked.docId], fast); }
-    answers.unit = picked;
+    answers.item = picked;
     steps[1] = picked;
     paintProgress(null);
-    return deliverUnit(answers.unit, fast);
+    return deliverItem(answers.subject, answers.item, fast);
   }
 
   // ---------- النص الحر ----------
   function showAllFiles() {
     asking = 'doc';
-    var items = ordered.map(function (d) {
-      return { value: { docId: d.id }, label: d.title, hint: pagesLabel(d.pages) + ' · ' + d.size };
+    var items = data.documents.map(function (d) {
+      return { value: { docId: d.id }, label: d.title, hint: d.subjectName + ' · ' + pagesLabel(d.pages) };
     });
     items.kind = 'doc';
     return choose(items).then(function (v) {
@@ -471,39 +503,41 @@
     if (input) input.value = '';
 
     var ans = answerQuestion(t);
-    if (ans) {
-      addUser(text);
-      say(ans);
-      return;
-    }
+    if (ans) { addUser(text); say(ans); return; }
 
-    var unitId = wantsAll(t) ? 'all' : unitFromText(t);
-    var intent = intentFromText(t);
+    var subjectId = subjectFromText(t);
+    var unit = unitFromText(t, subjectId || answers.subject || null);
+    if (unit && !subjectId) subjectId = unit.subject;
+    var memo = hasAny(t, MEMO_WORDS);
+    var all = wantsAll(t);
 
+    // لو في سؤال مفتوح، نجاوب عليه
     if (pending) {
       var resolver = pending.resolve;
-      if (asking === 'intent' || asking === 'doc') {
-        if (!intent && unitId) intent = 'paper';
-        if (intent) {
-          addUser(text);
-          if (unitId) { preUnit = unitId; echoUnit = true; }
-          closePending();
-          resolver(intent);
-          return;
-        }
-      }
-      if (asking === 'unit' && unitId) {
+      if (asking === 'subject' && subjectId) {
         addUser(text);
+        if (unit) preItem = unit.id;
+        else if (memo) preItem = 'booklet';
+        else if (all) preItem = 'all';
         closePending();
-        resolver(unitId);
+        resolver(subjectId);
+        return;
+      }
+      if ((asking === 'item' || asking === 'doc') && (unit || memo || all)) {
+        addUser(text);
+        if (subjectId && subjectId !== answers.subject) preSubject = subjectId;
+        if (unit) preItem = unit.id;
+        closePending();
+        resolver(unit ? unit.id : (memo ? 'booklet' : 'all'));
         return;
       }
     } else {
-      if (intent === 'memo') { addUser(text); showResult(BOOKLET); return; }
-      if (unitId) { addUser(text); deliverUnit(unitId); return; }
-      if (intent) {
+      if (subjectId && (unit || memo || all || !pending)) {
         addUser(text);
-        steps = [intent];
+        steps = [subjectId];
+        if (unit) steps[1] = unit.id;
+        else if (memo) steps[1] = 'booklet';
+        else if (all) steps[1] = 'all';
         run(true);
         return;
       }
@@ -511,7 +545,7 @@
 
     addUser(text);
     if (pending) { var r = pending.resolve; closePending(); r('__abort__'); }
-    say('مش عندي حاجة بالاسم ده، ومش هخمّن. دي الملفات اللي عندي — أو اكتب مثلًا «الوحدة التانية» أو «الحفظ».').then(showAllFiles);
+    say('مش عندي حاجة بالاسم ده، ومش هخمّن. دي الملفات اللي عندي — أو اكتب مثلًا «التاريخ» أو «الوحدة التانية».').then(showAllFiles);
   }
 
   if (form) {

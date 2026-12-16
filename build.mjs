@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { site, stages, subjects, types, units, documents } from './data/library.mjs';
-import { renderHome, renderStage, renderDoc, renderAll, renderAssistant, render404 } from './src/pages.mjs';
+import { renderHome, renderStage, renderSubject, renderDoc, renderAll, renderAssistant, render404 } from './src/pages.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -127,7 +127,22 @@ for (const d of built) {
   counts.byStageSubjectType[skt] = (counts.byStageSubjectType[skt] || 0) + 1;
 }
 
-const ctx = { site, stages, subjects, types, units, documents: built, counts };
+// ---------- المواد: كل مادة ومعاها وحداتها وملفاتها ----------
+// مادة من غير ملفات مابتظهرش، فأول ملف بينزل بيعرضها لوحده.
+const unitsBySubject = {};
+for (const u of units) {
+  if (!unitsBySubject[u.subject]) unitsBySubject[u.subject] = [];
+  unitsBySubject[u.subject].push(u);
+}
+const subjectCards = subjects
+  .map((s) => {
+    const docs = built.filter((d) => d.subject === s.id);
+    const sus = (unitsBySubject[s.id] || []).filter((u) => docs.some((d) => d.id === u.doc));
+    return { ...s, docs, units: sus, count: docs.length };
+  })
+  .filter((s) => s.count > 0);
+
+const ctx = { site, stages, subjects: subjectCards, types, units, documents: built, counts };
 
 // ---------- الصفحات ----------
 write('index.html', renderHome(ctx));
@@ -143,6 +158,10 @@ for (const doc of built) {
 }
 
 write('all/index.html', renderAll(ctx));
+
+for (const subject of ctx.subjects) {
+  write(path.join('subject', subject.id, 'index.html'), renderSubject(ctx, subject));
+}
 write('assistant/index.html', renderAssistant(ctx));
 write('404.html', render404(ctx));
 
@@ -187,4 +206,4 @@ if (BASE) {
 }
 
 console.log(`\n✔ اتبنى: ${built.length} ملف · ${stages.filter((s) => s.ready).length} مرحلة`);
-console.log(`  الصفحات: ${1 + stages.filter((s) => s.ready).length + built.length + 3} صفحة HTML في public/`);
+console.log(`  الصفحات: ${1 + stages.filter((s) => s.ready).length + built.length + ctx.subjects.length + 3} صفحة HTML في public/`);

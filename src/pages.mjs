@@ -143,34 +143,20 @@ function docCard(doc) {
 //  الرئيسية
 // ============================================================
 export function renderHome(ctx) {
-  const { site, stages, subjects, types, counts, documents } = ctx;
-  const readyStage = stages.find((s) => s.ready) || stages[0];
-  const readyStages = stages.filter((s) => s.ready || counts.byStage[s.id]);
+  const { site, subjects, documents, counts } = ctx;
+  const firstSubject = subjects[0];
 
-  const stageCards = stages
-    .map((s) => {
-      const n = counts.byStage[s.id] || 0;
-      if (!s.ready && !n) {
-        return `<div class="stage-card is-soon">
-        <span class="stage-short">${esc(s.short)}</span>
+  // المواد اللي ليها ملفات بس هي اللي بتظهر — مادة جديدة بتظهر لوحدها
+  const subjectCards = subjects
+    .map(
+      (s) => `<a class="stage-card" href="/subject/${s.id}/">
+        <span class="stage-short">${esc(s.short || s.name)}</span>
         <span class="stage-name">${esc(s.name)}</span>
-        <span class="stage-blurb">${esc(s.blurb)}</span>
-        <span class="stage-foot">قريبًا</span>
-      </div>`;
-      }
-      return `<a class="stage-card" href="/stage/${s.id}/">
-        <span class="stage-short">${esc(s.short)}</span>
-        <span class="stage-name">${esc(s.name)}</span>
-        <span class="stage-blurb">${esc(s.blurb)}</span>
-        <span class="stage-foot">${n} ملف <span class="arrow" aria-hidden="true">←</span></span>
-      </a>`;
-    })
+        <span class="stage-blurb">${esc(s.blurb || s.hint || '')}</span>
+        <span class="stage-foot">${s.count} ملف${s.units.length ? ' · ' + s.units.length + ' وحدات' : ''} <span class="arrow" aria-hidden="true">←</span></span>
+      </a>`
+    )
     .join('\n');
-
-  // الكوبي بتاع الخطوات بيتولد من الملفات اللي موجودة فعلًا في المرحلة
-  const stageDocs = documents.filter((d) => d.stage === readyStage.id);
-  const stageSubjects = [...new Set(stageDocs.map((d) => d.subjectName))];
-  const stageTypes = types.map((t) => t.name).filter((n) => stageDocs.some((d) => d.typeName === n));
 
   const latest = documents.slice(0, 3).map(docCard).join('\n');
 
@@ -183,7 +169,7 @@ export function renderHome(ctx) {
   return layout({
     site,
     title: `${site.name} | ${site.wordmark}`,
-    description: 'مكتبة مذكرات وامتحانات وتقييمات مرتبة بالمرحلة والمادة. مساعد بيوصلك للملف اللي محتاجه في ٣ خطوات.',
+    description: 'مكتبة مذكرات مرتبة بالمادة والوحدة. مساعد بيوصلك للملف اللي محتاجه في سؤالين.',
     active: 'home',
     body: `
 <section class="hero">
@@ -191,24 +177,24 @@ export function renderHome(ctx) {
     <div class="hero-copy">
     <p class="kicker"><span class="kicker-dot" aria-hidden="true"></span><span class="mono">BOGAMAL LIBRARY — ${site.year}</span><span class="kicker-sep" aria-hidden="true"></span><span>${counts.total} ملف</span></p>
     <h1 class="hero-title">مذكراتك كلها<br>في مكان واحد.</h1>
-    <p class="lede">مذكرات وامتحانات وتقييمات، مرتبة بالمرحلة والمادة. مش محتاج تدور على حاجة — المساعد بيسألك سؤالين تلاتة ويفتحلك الملف الصح.</p>
+    <p class="lede">مذكرات ومراجعات، مرتبة بالمادة والوحدة. مش محتاج تدور على حاجة — المساعد بيسألك سؤالين ويفتحلك الملف الصح.</p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="/assistant/">افتح المساعد <span class="arrow" aria-hidden="true">←</span></a>
-      <a class="btn btn-ghost" href="/stage/${readyStage.id}/">اتفرج على ${esc(readyStage.short)}</a>
+      <a class="btn btn-ghost" href="/subject/${firstSubject.id}/">اتفرج على ${esc(firstSubject.short || firstSubject.name)}</a>
     </div>
     </div>
     <div class="hero-visual" aria-hidden="true">${stack}</div>
   </div>
 </section>
 
-<section class="band" aria-labelledby="stages-h">
+<section class="band" aria-labelledby="subjects-h">
   <div class="wrap">
     <div class="sec-head">
-      <h2 id="stages-h">المراحل</h2>
-      <p class="sec-sub">اختار مرحلتك وابدأ منها.</p>
+      <h2 id="subjects-h">المواد</h2>
+      <p class="sec-sub">اختار المادة، وبعدها الوحدة.</p>
     </div>
     <div class="stage-grid">
-      ${stageCards}
+      ${subjectCards}
     </div>
   </div>
 </section>
@@ -217,12 +203,12 @@ export function renderHome(ctx) {
   <div class="wrap">
     <div class="sec-head">
       <h2 id="how-h">المساعد بيمشي إزاي</h2>
-      <p class="sec-sub">تلات اختيارات وانت واقف على الملف.</p>
+      <p class="sec-sub">سؤالين بالكتير وانت واقف على الملف.</p>
     </div>
     <ol class="steps">
-      <li class="step"><span class="step-n mono">01</span><span class="step-title">اختار المرحلة</span><span class="step-body">زي ${esc(readyStage.short)} مثلًا.</span></li>
-      <li class="step"><span class="step-n mono">02</span><span class="step-title">اختار المادة</span><span class="step-body">${esc(listOf(stageSubjects))}.</span></li>
-      <li class="step"><span class="step-n mono">03</span><span class="step-title">اختار نوع الملف</span><span class="step-body">${esc(listOf(stageTypes, 'ولا '))} — وبيتفتح على طول.</span></li>
+      <li class="step"><span class="step-n mono">01</span><span class="step-title">اختار المادة</span><span class="step-body">${esc(listOf(subjects.map((s) => s.name)))}.</span></li>
+      <li class="step"><span class="step-n mono">02</span><span class="step-title">اختار الوحدة</span><span class="step-body">وحدات المادة، أو المذكرة الكاملة.</span></li>
+      <li class="step"><span class="step-n mono">03</span><span class="step-title">الملف بيتفتح</span><span class="step-body">غلاف وعدد صفحات وتحويل مباشر.</span></li>
     </ol>
   </div>
 </section>
@@ -317,6 +303,73 @@ export function renderStage(ctx, stage, stageDocs) {
 }
 
 // ============================================================
+//  صفحة المادة
+// ============================================================
+export function renderSubject(ctx, subject) {
+  const { site } = ctx;
+  const docs = subject.docs || [];
+  const booklet = docs.find((d) => !d.unitId);
+  const unitDocs = subject.units.filter((u) => docs.some((d) => d.id === u.doc));
+
+  const block = (id, title, hint, doc) => `<section class="subject-block" id="s-${id}" aria-labelledby="s-${id}-h">
+        <div class="subject-head">
+          <h2 id="s-${id}-h">${esc(title)}</h2>
+          ${hint ? `<span class="subject-hint">${esc(hint)}</span>` : ''}
+          <span class="count mono">${esc(doc.typeName)}</span>
+        </div>
+        <div class="doc-grid">${docCard(doc)}</div>
+      </section>`;
+
+  const blocks = [
+    booklet ? block('all', 'المذكرة الكاملة', pagesLabel(booklet.pages), booklet) : '',
+    ...unitDocs.map((u) => {
+      const d = docs.find((x) => x.id === u.doc);
+      const hint = pagesLabel(d.pages) + (u.questions ? ' · ' + u.questions + ' سؤال' : '');
+      return block(u.id, u.name + ' — ' + u.title, hint, d);
+    }),
+  ].filter(Boolean).join('\n');
+
+  const jump = [
+    booklet ? `<a class="jump" href="#s-all">المذكرة الكاملة</a>` : '',
+    ...unitDocs.map((u) => `<a class="jump" href="#s-${u.id}">${esc(u.name)}</a>`),
+  ].filter(Boolean).join('');
+
+  return layout({
+    site,
+    title: `${subject.name} — ${site.wordmark}`,
+    description: `مذكرات ${subject.name} للترم الأول في مكان واحد.`,
+    active: 'subject',
+    body: `
+<section class="page-head">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="مسار"><a href="/">المكتبة</a><span aria-hidden="true">/</span><span>${esc(subject.name)}</span></nav>
+    <p class="kicker"><span class="kicker-dot" aria-hidden="true"></span><span class="mono">SUBJECT</span><span class="kicker-sep" aria-hidden="true"></span><span>${docs.length} ملف</span></p>
+    <h1 class="page-title">${esc(subject.name)}</h1>
+    <p class="lede">${esc(subject.blurb || subject.hint || '')} كل ملف هنا ليه صفحة فيها الغلاف وعدد الصفحات وزر تحميل.</p>
+    <div class="jumps">${jump}</div>
+  </div>
+</section>
+
+<div class="wrap">
+  ${blocks}
+</div>
+
+<section class="band">
+  <div class="wrap">
+    <div class="cta">
+      <div>
+        <h2>عايز حاجة معينة؟</h2>
+        <p>قول للمساعد المادة والوحدة، وهاتوصلك على طول.</p>
+      </div>
+      <a class="btn btn-primary" href="/assistant/">افتح المساعد <span class="arrow" aria-hidden="true">←</span></a>
+    </div>
+  </div>
+</section>
+`,
+  });
+}
+
+// ============================================================
 //  صفحة الملف
 // ============================================================
 export function renderDoc(ctx, doc) {
@@ -334,7 +387,7 @@ export function renderDoc(ctx, doc) {
     body: `
 <section class="doc-page">
   <div class="wrap">
-    <nav class="crumbs" aria-label="مسار"><a href="/">المكتبة</a><span aria-hidden="true">/</span><a href="/stage/${doc.stage}/">${esc(doc.stageShort)}</a><span aria-hidden="true">/</span><span>${esc(doc.typeName)}</span></nav>
+    <nav class="crumbs" aria-label="مسار"><a href="/">المكتبة</a><span aria-hidden="true">/</span><a href="/subject/${doc.subject}/">${esc(doc.subjectName)}</a><span aria-hidden="true">/</span><span>${esc(doc.unit || doc.typeName)}</span></nav>
 
     <div class="doc-layout">
       <div class="doc-figure">${cover}</div>
@@ -431,7 +484,7 @@ export function renderAll(ctx) {
   return layout({
     site,
     title: `كل الملفات | ${site.wordmark}`,
-    description: `كل ملفات المكتبة في صفحة واحدة — ${documents.length} ملف.`,
+    description: `كل ملفات المكتبة في صفحة واحدة، بالمادة — ${documents.length} ملف.`,
     active: 'all',
     body: `
 <section class="page-head">
@@ -481,36 +534,42 @@ export function render404(ctx) {
 //  المساعد
 // ============================================================
 export function renderAssistant(ctx) {
-  const { site, stages, subjects, types, units, documents } = ctx;
+  const { site, subjects, documents } = ctx;
   const payload = {
-    stages: stages.map((s) => ({ id: s.id, short: s.short, name: s.name, ready: !!s.ready })),
-    subjects: subjects.map((s) => ({ id: s.id, name: s.name, hint: s.hint || '' })),
-    types: types.map((t) => ({ id: t.id, name: t.name, hint: t.hint })),
-    units: units.map((u) => ({
-      id: u.id,
-      name: u.name,
-      title: u.title,
-      doc: u.doc,
-      questions: u.questions,
-      lessons: u.lessons,
+    subjects: subjects.map((s) => ({
+      id: s.id,
+      name: s.name,
+      short: s.short || s.name,
+      blurb: s.blurb || '',
+      hint: s.hint || '',
+      aliases: s.aliases || [],
+      count: s.count,
+      units: (s.units || []).map((u) => ({
+        id: u.id,
+        name: u.name,
+        title: u.title,
+        doc: u.doc,
+        questions: u.questions || null,
+        aliases: u.aliases || [],
+        lessons: u.lessons || [],
+      })),
     })),
     documents: documents.map((d) => ({
       id: d.id,
       title: d.title,
       desc: d.desc,
-      stage: d.stage,
       subject: d.subject,
+      subjectName: d.subjectName,
+      unitId: d.unitId || '',
+      unit: d.unit || '',
       type: d.type,
+      typeName: d.typeName,
       pages: d.pages,
       size: d.size,
       questions: d.questions || null,
-      unit: d.unit || '',
       cover: d.cover,
       url: d.url,
       fileUrl: d.fileUrl,
-      subjectName: d.subjectName,
-      typeName: d.typeName,
-      stageShort: d.stageShort,
     })),
   };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
