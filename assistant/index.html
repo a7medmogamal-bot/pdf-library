@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>المساعد | BOGAMAL</title>
+<meta name="description" content="مساعد المكتبة: جاوب على سؤالين تلاتة وهاتوصلك للمذكرة أو الامتحان اللي محتاجه.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0b0b'/%3E%3Ctext x='16' y='23' font-family='Helvetica,Arial,sans-serif' font-size='19' font-weight='700' fill='%23fff' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Changa:wght@600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/styles.css">
+<meta property="og:title" content="المساعد | BOGAMAL">
+<meta property="og:description" content="مساعد المكتبة: جاوب على سؤالين تلاتة وهاتوصلك للمذكرة أو الامتحان اللي محتاجه.">
+<meta property="og:type" content="website">
+</head>
+<body class="is-assistant">
+<a class="skip" href="#main">روح للمحتوى</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/" aria-label="BOGAMAL — مكتبة المذكرات">BOGAMAL<span class="brand-dot" aria-hidden="true"></span></a>
+    <nav class="nav" aria-label="التنقل">
+      <a href="/">المكتبة</a>
+      <a href="/assistant/" class="is-active" aria-current="page">المساعد</a>
+      <a href="/all/">كل الملفات</a>
+      <a href="https://bogamal.vercel.app" class="nav-out" target="_blank" rel="noopener">الموقع الأساسي<span class="arrow" aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<section class="assistant">
+  <div class="wrap assistant-in">
+    <header class="assistant-head">
+      <p class="kicker"><span class="kicker-dot" aria-hidden="true"></span><span class="mono">ASSISTANT</span></p>
+      <h1 class="assistant-title">قولي انت عايز إيه</h1>
+      <p class="assistant-sub">جاوب على اللي بيظهرلك، وأنا أفتحلك الملف الصح.</p>
+    </header>
+
+    <div class="chat">
+      <div class="chat-log" id="log" role="log" aria-live="polite" aria-atomic="false"></div>
+      <div class="chat-foot">
+        <button class="btn btn-ghost btn-sm" id="restart" type="button">ابدأ من جديد</button>
+        <a class="btn btn-ghost btn-sm" href="/all/">شوف كل الملفات</a>
+      </div>
+    </div>
+  </div>
+</section>
+<script type="application/json" id="library-data">{"stages":[{"id":"sec2","short":"٢ث","name":"الصف الثاني الثانوي","ready":true},{"id":"sec1","short":"١ث","name":"الصف الأول الثانوي","ready":false},{"id":"sec3","short":"٣ث","name":"الصف الثالث الثانوي","ready":false}],"subjects":[{"id":"progai","name":"البرمجة والذكاء الاصطناعي","hint":"الوحدات ١–٤"}],"types":[{"id":"note","name":"مذكرة","hint":"شرح كامل للمنهج"},{"id":"exam","name":"امتحان","hint":"امتحان شامل بالإجابات"},{"id":"quiz","name":"تقييم","hint":"تقييم قصير على جزء"}],"documents":[{"id":"progai-note-full","title":"مذكرة الحفظ — البرمجة والذكاء الاصطناعي","desc":"الدروس الأربعتاشر كاملة: ملخص حفظ، ثم مصطلحات وخريطة مفاهيم، ثم أسئلة، ثم إجابات.","stage":"sec2","subject":"progai","type":"note","pages":62,"size":"263 KB","cover":"/covers/progai-note-full.png","url":"/doc/progai-note-full/","fileUrl":"/files/progai-note-full.pdf","subjectName":"البرمجة والذكاء الاصطناعي","typeName":"مذكرة","stageShort":"٢ث"},{"id":"progai-exam-u1","title":"امتحان الوحدة الأولى — تكنولوجيا المعلومات والمجتمع","desc":"امتحان على الوحدة الأولى بنفس شكل ورقة الامتحان، مع الإجابات.","stage":"sec2","subject":"progai","type":"exam","pages":2,"size":"109 KB","cover":"/covers/progai-exam-u1.png","url":"/doc/progai-exam-u1/","fileUrl":"/files/progai-exam-u1.pdf","subjectName":"البرمجة والذكاء الاصطناعي","typeName":"امتحان","stageShort":"٢ث"},{"id":"progai-quiz-u1","title":"تقييم سريع — الوحدة الأولى","desc":"تقييم قصير على مصطلحات الوحدة الأولى، يخلص في ربع ساعة.","stage":"sec2","subject":"progai","type":"quiz","pages":2,"size":"84 KB","cover":"/covers/progai-quiz-u1.png","url":"/doc/progai-quiz-u1/","fileUrl":"/files/progai-quiz-u1.pdf","subjectName":"البرمجة والذكاء الاصطناعي","typeName":"تقييم","stageShort":"٢ث"}]}</script>
+<script src="/assets/navigator.js" defer></script>
+
+</main>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand">
+      <span class="foot-wordmark">BOGAMAL</span>
+      <p class="foot-note">مكتبة المذكرات — مشروع من مشاريع BOGAMAL.</p>
+    </div>
+    <nav class="foot-nav" aria-label="روابط">
+      <a href="/">المكتبة</a>
+      <a href="/assistant/">المساعد</a>
+      <a href="/all/">كل الملفات</a>
+      <a href="https://bogamal.vercel.app" target="_blank" rel="noopener">الموقع الأساسي ↗</a>
+    </nav>
+    <p class="foot-copy">© 2026 BOGAMAL — جميع الحقوق محفوظة.</p>
+  </div>
+</footer>
+</body>
+</html>
