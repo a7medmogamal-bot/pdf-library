@@ -1,5 +1,9 @@
-# pdf-library
+# PDF library
 
-Built static site for Bo's PDF library (مكتبة المذكرات). `index.html` at the repository root is the entry point; GitHub Pages serves this branch root.
+Static site for Bo's PDF library.
 
-Pages are generated from a manifest-driven build; this repository holds the built output only.
+- `gh-pages` holds the `/pdf-library/` build for the GitHub Pages project site.
+- `main` holds a domain-root build for Vercel and other root-hosted sites.
+- `source` holds the project source and build script.
+
+Build from `source` with `node build.mjs` for a domain root. For GitHub Pages, use `BASE=/pdf-library node build.mjs`.
