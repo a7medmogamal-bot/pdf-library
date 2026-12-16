@@ -19,6 +19,13 @@ function pagesLabel(n) {
   return n + ' صفحة';
 }
 
+function lessonsLabel(n) {
+  if (n === 1) return 'درس واحد';
+  if (n === 2) return 'درسين';
+  if (n <= 10) return n + ' دروس';
+  return n + ' درس';
+}
+
 function dateLabel(iso) {
   if (!iso) return '—';
   const [y, m, d] = String(iso).split('-').map(Number);
@@ -320,10 +327,35 @@ export function renderSubject(ctx, subject) {
         <div class="doc-grid">${docCard(doc)}</div>
       </section>`;
 
+  // وحدة ليها ملف لوحدها؟ كارت كامل. وحدة جوه مذكرة واحدة؟ سطر مختصر
+  // من غير أي أرقام صفحات أو أسئلة، عشان مايتقراش إن الوحدة هي الملف.
+  const unitRow = (u) => {
+    const lessons = (u.lessons || []).map((l) => l.title);
+    const meta = lessons.length ? lessonsLabel(lessons.length) + ': ' + lessons.join('، ') : u.title;
+    return `<section class="subject-block" id="s-${u.id}" aria-labelledby="s-${u.id}-h">
+        <div class="subject-head">
+          <h2 id="s-${u.id}-h">${esc(u.name)} — ${esc(u.title)}</h2>
+          <span class="subject-hint">داخل مذكرة الحفظ</span>
+        </div>
+        <ul class="rows">
+          <li class="row">
+            <a class="row-main" href="${booklet.url}">
+              <span class="row-text">
+                <span class="row-title">${esc(u.name)} في مذكرة الحفظ</span>
+                <span class="row-meta">${esc(meta)}</span>
+              </span>
+              <span class="row-arrow" aria-hidden="true">←</span>
+            </a>
+          </li>
+        </ul>
+      </section>`;
+  };
+
   const blocks = [
     booklet ? block('all', 'المذكرة الكاملة', pagesLabel(booklet.pages), booklet) : '',
     ...unitDocs.map((u) => {
       const d = docs.find((x) => x.id === u.doc);
+      if (!d || !d.unitId) return unitRow(u);
       const hint = pagesLabel(d.pages) + (u.questions ? ' · ' + u.questions + ' سؤال' : '');
       return block(u.id, u.name + ' — ' + u.title, hint, d);
     }),
