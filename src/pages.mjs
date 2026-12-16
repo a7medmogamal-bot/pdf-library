@@ -595,6 +595,8 @@ export function render404(ctx) {
 // ============================================================
 export function renderAssistant(ctx) {
   const { site, subjects, documents } = ctx;
+  const subjById = {};
+  subjects.forEach((s) => { subjById[s.id] = s; });
   const payload = {
     subjects: subjects.map((s) => ({
       id: s.id,
@@ -627,6 +629,11 @@ export function renderAssistant(ctx) {
       pages: d.pages,
       size: d.size,
       questions: d.questions || null,
+      facts: d.facts || [],
+      lessonCount: (subjById[d.subject] && (subjById[d.subject].units || [])
+        .filter((u) => u.doc === d.id).reduce((n, u) => n + (u.lessons || []).length, 0)) || 0,
+      unitCount: (subjById[d.subject] && (subjById[d.subject].units || [])
+        .filter((u) => u.doc === d.id).length) || 0,
       cover: d.cover,
       url: d.url,
       fileUrl: d.fileUrl,

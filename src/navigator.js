@@ -83,8 +83,12 @@
   // تشابه كلمة من السؤال مع كلمة من الداتا
   function strip(t) {
     var x = String(t || '');
-    x = x.replace(/^و(?=[\u0621-\u064A]{4,})/, '');
-    x = x.replace(/^ال(?=[\u0621-\u064A]{2,})/, '');
+    var changed = true;
+    while (changed) {
+      changed = false;
+      if (/^(و|ف|ب|ل|ك)(?=[\u0621-\u064A]{3,})/.test(x)) { x = x.slice(1); changed = true; }
+      if (/^ال(?=[\u0621-\u064A]{2,})/.test(x)) { x = x.slice(2); changed = true; }
+    }
     return x;
   }
   function tokSim(q, w) {
@@ -232,6 +236,7 @@
       if ((qt[qi] === 'درس' || qt[qi] === 'دروس' || qt[qi] === 'lesson') && a1) lessonAsk = true;
       if (a2 && (qt[qi + 1] === 'درس' || qt[qi + 1] === 'دروس' || qt[qi + 1] === 'lesson')) lessonAsk = true;
     }
+    p.lessonAsk = lessonAsk;
     if (!p.lesson && lessonAsk && p.ord != null && p.unit) {
       var ls = p.unit.lessons || [];
       p.lesson = (p.ord === -1 ? ls[ls.length - 1] : ls[p.ord - 1]) || null;
@@ -353,6 +358,17 @@
 
   function answerCount(p) {
     if (!p.want.count) return null;
+    if (p.doc) {
+      var f = factFor(p.doc, p.qt);
+      if (f) return { text: p.doc.title + ' — ' + f + '.', doc: p.doc };
+    }
+    if (!p.doc && p.qt.length) {
+      var cands = partialDocs(p.qt);
+      if (cands.length === 1) {
+        var f2 = factFor(cands[0].d, p.qt);
+        if (f2) return { text: cands[0].d.title + ' — ' + f2 + '.', doc: cands[0].d };
+      }
+    }
     var subject = p.subjectId ? subjectById[p.subjectId] : (p.unit ? subjectById[p.unit.subject] : null);
     var unit = p.unit;
     var doc = unit ? docById[unit.doc] : (p.doc || (subject && subject.booklet));
@@ -433,6 +449,22 @@
       if (best >= 0.4) out.push({ d: x.d, score: best });
     });
     return out.sort(function (a, b) { return b.score - a.score; }).slice(0, 3);
+  }
+
+  function factFor(doc, qt) {
+    if (!doc || !doc.facts) return null;
+    for (var i = 0; i < doc.facts.length; i++) {
+      var parts = String(doc.facts[i]).split(' ');
+      var label = parts.slice(1).join(' ');
+      if (!label) continue;
+      var lt = toks(label);
+      for (var j = 0; j < qt.length; j++) {
+        for (var k = 0; k < lt.length; k++) {
+          if (tokSim(qt[j], lt[k]) >= 0.8) return doc.facts[i];
+        }
+      }
+    }
+    return null;
   }
 
   function answerAttribute(p) {
@@ -567,7 +599,7 @@
       var c = answerCompare(p);
       if (c) return c;
     }
-    if (p.lesson || (p.ord != null && hasWord(p.qt, W.lessonsW))) {
+    if (p.lesson || (p.lessonAsk && p.ord != null)) {
       var l = answerLesson(p);
       if (l) return l;
     }
