@@ -63,6 +63,7 @@
     return norm(s).split(' ').filter(Boolean).map(stem).filter(function (t) { return t.length > 0; });
   }
   var STOP = ('من في علي على عن الي هذا هذه ده دي التي الذي اللي ما لا ان كان قد ثم او و ب ل ك هو هي هم انا احنا ' +
+    'فين فينو ازاي ليه لماذا امتي متي مين معني يعني معناها اذاكر ادرس عايز عاوز ابغى ابي عرف قولي قوللي ' +
     'ايه يعني عايز عاوز يتيمه عايزه ممكن لو كمان بس كل حاجه حاجة عندك عندي ليا ليه فيها فيه بي با ' +
     'the a an of in on to for and or is are what which how many').split(' ');
 
@@ -81,9 +82,10 @@
   }
   // تشابه كلمة من السؤال مع كلمة من الداتا
   function strip(t) {
-    return String(t || '')
-      .replace(/^ال(?=[\u0621-\u064A]{2,})/, '')
-      .replace(/^و(?=[\u0621-\u064A]{3,})/, '');
+    var x = String(t || '');
+    x = x.replace(/^و(?=[\u0621-\u064A]{4,})/, '');
+    x = x.replace(/^ال(?=[\u0621-\u064A]{2,})/, '');
+    return x;
   }
   function tokSim(q, w) {
     if (!q || !w) return 0;
@@ -103,7 +105,7 @@
   }
   // كام كلمة من اسم معيّن ظهرت في السؤال
   function phraseScore(qt, phrase) {
-    var wt = toks(phrase).filter(function (w) { return w.length > 1 && STOP.indexOf(w) === -1; });
+    var wt = toks(phrase).filter(function (w) { return (w.length > 1 || /^[0-9]+$/.test(w)) && STOP.indexOf(w) === -1; });
     if (!wt.length) return 0;
     var hit = 0;
     wt.forEach(function (w) {
@@ -213,7 +215,8 @@
     if (p.docs[0]) p.doc = p.docs[0].d;
 
     // رقم + كلمة «وحدة» من غير اسم وحدة صريح
-    if (!p.unit && p.ord != null && hasWord(qt, W.unitsW)) {
+    if (hasWord(qt, ['فصل', 'فصول', 'chapter'])) { p.chapterWord = true; }
+    if (!p.unit && p.ord != null && hasWord(qt, W.unitsW) && !p.chapterWord) {
       var pool = p.subjectId ? (subjectById[p.subjectId] || {}).units || [] : allUnits();
       var picked = p.ord === -1 ? pool[pool.length - 1] : pool[p.ord - 1];
       if (picked) {
@@ -294,6 +297,19 @@
 
   // ---------- الإجابات ----------
   function answerCompare(p) {
+    if (p.lessons.length >= 2) {
+      var l1 = p.lessons[0], l2 = p.lessons[1];
+      if (l1.u.id === l2.u.id) {
+        var d0 = docById[l1.u.doc];
+        return {
+          text: 'الفرق بين الدرسين في ' + subjectById[l1.u.subject].name + ' · ' + l1.u.name + ':\n' +
+            '• ' + l1.l.code + ' — ' + l1.l.title + '\n' +
+            '• ' + l2.l.code + ' — ' + l2.l.title + '\n' +
+            'الاتنين في ' + d0.title + ' (' + pagesLabel(d0.pages) + ').',
+          doc: d0,
+        };
+      }
+    }
     var list = p.units.slice(0, 2).map(function (x) { return x.u; });
     if (list.length < 2 && p.lesson) list = [p.unit || p.units[0] && p.units[0].u].filter(Boolean);
     if (list.length < 2) return null;
@@ -312,8 +328,20 @@
   }
 
   function answerLesson(p) {
+    var u = p.unit || (p.lessons[0] && p.lessons[0].u) || null;
+    if (!p.lesson && u && p.ord != null) {
+      var ls0 = u.lessons || [];
+      p.lesson = p.ord === -1 ? ls0[ls0.length - 1] : ls0[p.ord - 1];
+    }
+    if (!p.lesson && p.subjectId && p.ord != null) {
+      var us = (subjectById[p.subjectId] || {}).units || [];
+      var lu = p.ord === -1 ? us[us.length - 1] : us[p.ord - 1];
+      if (lu) { u = lu; var ls1 = lu.lessons || []; p.lesson = ls1[ls1.length - 1]; }
+    }
     if (!p.lesson) return null;
-    var u = p.unit, s = subjectById[u.subject], d = docById[u.doc];
+    if (!u) u = (p.lessons[0] && p.lessons[0].u) || null;
+    if (!u || !subjectById[u.subject]) return null;
+    var s = subjectById[u.subject], d = docById[u.doc];
     var idx = (u.lessons || []).findIndex(function (l) { return l.code === p.lesson.code; }) + 1;
     return {
       text: s.name + ' · ' + u.name + ' — الدرس ' + (idx || '') + ': ' + p.lesson.title + '.\n' +
@@ -417,7 +445,15 @@
       var big = /اصغر|اقصر|smallest/.test(norm(p.raw)) ? sorted[sorted.length - 1] : sorted[0];
       return { text: (big === sorted[0] ? 'أكبر مذكرة' : 'أصغر مذكرة') + ': ' + big.title + ' — ' + pagesLabel(big.pages) + '.', doc: big };
     }
-    if (p.want.update && p.doc) return { text: p.doc.title + ' — آخر تحديث ' + p.doc.updated + '.', doc: p.doc };
+    if (p.want.update) {
+      if (p.doc) return { text: p.doc.title + ' — آخر تحديث ' + p.doc.updated + '.', doc: p.doc };
+      var subj = p.subjectId ? subjectById[p.subjectId] : null;
+      var pool = subj ? (docsBySubject[subj.id] || []) : data.documents;
+      return {
+        text: 'آخر تحديث لكل المذكرات: ' + pool.map(function (d) { return d.title + ' (' + d.updated + ')'; }).join('، ') + '.',
+        doc: null,
+      };
+    }
     return null;
   }
 
@@ -451,16 +487,33 @@
     return Math.log(1 + n / d);
   }
   function snippet(text, qt, max) {
-    var parts = String(text).split(/(?<=[.!؟:])\s+/);
-    var best = null, bestScore = -1;
-    parts.forEach(function (s) {
+    var raw = String(text).split(/(?<=[.!؟:])\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    // نص الـPDF كتير منه من غير نقط — نقسمه نوافذ صغيرة عشان نختار جملة مفيدة
+    var parts = [];
+    raw.forEach(function (seg) {
+      if (seg.length <= 200) { parts.push(seg); return; }
+      var words = seg.split(/\s+/);
+      for (var i = 0; i < words.length; i += 10) parts.push(words.slice(i, i + 14).join(' '));
+    });
+    var scored = parts.map(function (s, i) {
       var nt = toks(s);
       var sc = 0;
-      qt.forEach(function (q) { nt.forEach(function (w) { sc += tokSim(q, w); }); });
-      if (sc > bestScore) { bestScore = sc; best = s; }
-    });
-    var out = (best || text).trim();
-    if (out.length > (max || 240)) out = out.slice(0, max || 240).replace(/\s+\S*$/, '') + '…';
+      qt.forEach(function (q) {
+        var best = 0;
+        nt.forEach(function (w) { best = Math.max(best, tokSim(q, w)); });
+        sc += best;
+      });
+      // جملة طويلة أو فيها رموز كتير أقل قيمة
+      sc -= Math.min(s.length / 260, 1.2);
+      sc -= (s.match(/[•▪·|]/g) || []).length * 0.3;
+      return { s: s, sc: sc, i: i };
+    }).filter(function (x) { return x.sc > 0; }).sort(function (a, b) { return b.sc - a.sc; });
+    if (!scored.length) return '';
+    var picked = [scored[0]];
+    if (scored[1] && scored[1].sc > scored[0].sc * 0.6 && scored[0].s.length < 180) picked.push(scored[1]);
+    picked.sort(function (a, b) { return a.i - b.i; });
+    var out = picked.map(function (x) { return x.s; }).join(' ');
+    if (out.length > (max || 300)) out = out.slice(0, max || 300).replace(/\s+\S*$/, '') + '…';
     return out;
   }
   function searchIndex(qt, preferDocIds) {
@@ -503,6 +556,8 @@
 
   // ---------- القرار ----------
   function decide(p) {
+    var asksMeaning = /(معني|معنى|يعني|معناها|تعريف|يعني ايه|meaning)/.test(norm(p.raw));
+    if (asksMeaning) return null;
     if (!p.unit && !p.lesson && !p.doc && hasWord(p.qt, ['فصل', 'فصول', 'chapter'])) {
       return { text: 'المكتبة مقسّمة وحدات ودروس مش فصول. المواد: ' +
         subjects.map(function (s) { return s.name + ' (' + unitsLabel(s.units.length) + ')'; }).join('، ') + '.' };
@@ -511,7 +566,7 @@
       var c = answerCompare(p);
       if (c) return c;
     }
-    if (p.lesson) {
+    if (p.lesson || (p.ord != null && hasWord(p.qt, W.lessonsW))) {
       var l = answerLesson(p);
       if (l) return l;
     }
@@ -834,6 +889,7 @@
   }
 
   function unitIndex(p) {
+    if (!p.unit || !subjectById[p.unit.subject]) return 0;
     var s = subjectById[p.unit.subject];
     return (s.units || []).findIndex(function (u) { return u.id === p.unit.id; }) + 1;
   }
@@ -857,8 +913,7 @@
     });
   }
   function showHit(hit, text) {
-    addUser(text);
-    var body = snippet(hit.text, hit.termsList, 260);
+    var body = snippet(hit.text, hit.termsList, 300);
     return say('لقيتها في «' + hit.doc.title + '» — صفحة ' + hit.p + ':\n' + body).then(function () {
       sourceRow(hit);
     });
@@ -867,6 +922,11 @@
     addUser(text);
     var subject = p.subjectId ? subjectById[p.subjectId] : null;
     var msg;
+    if (!subject && /(جرامر|قواعد|كلمات|فوكاب|skills|مهارات|essay|مقال)/.test(norm(text))) {
+      var en = docsBySubject['english'] || [];
+      return say('مفيش مذكرة بالاسم ده لوحدها. اللي موجود في الإنجليزي دلوقتي: ' +
+        en.map(function (d) { return d.title; }).join('، ') + '.') .then(function () {});
+    }
     if (subject) {
       var docs = docsBySubject[subject.id] || [];
       msg = 'مفيش حاجة عندي عن «' + text + '» في ' + subject.name + '. اللي موجود فيه: ' +
@@ -905,6 +965,7 @@
       return;
     }
 
+    var meaning = /(معني|معنى|يعني|معناها|تعريف|meaning)/.test(norm(text));
     var ans = decide(p);
     if (ans) { showAnswer(ans, text); return; }
 
@@ -918,7 +979,14 @@
       if (!idx) { return showMiss(p, text); }
       var hit = searchIndex(p.qt, prefer);
       if (hit) hit.termsList = p.qt;
-      if (hit && hit.hit >= Math.min(2, hit.terms)) return showHit(hit, text);
+      var asksForThing = /(مراجعه|مراجعة|ملخص شامل|امتحان شامل|بوكليت|كتاب خارجي)/.test(norm(text));
+      if (asksForThing && !p.doc && !p.unit) {
+        return say('مفيش عندي حاجة اسمها كده. اللي عندي: ' +
+          data.documents.map(function (d) { return d.title; }).join('، ') + '.');
+      }
+      var strongEnough = hit && (hit.hit >= Math.min(2, hit.terms) || (hit.hit === 1 && hit.terms === 1 && hit.score > 6));
+      if (meaning && hit && hit.hit >= 1 && /معني|يعني|تعريف/.test(hit.text)) strongEnough = true;
+      if (strongEnough) return showHit(hit, text);
       return showMiss(p, text);
     });
   }

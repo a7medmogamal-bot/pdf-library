@@ -40,6 +40,43 @@ export function normAr(s) {
     .trim();
 }
 
+// ---------- تنضيف نص الاستخراج وقت البناء ----------
+// pdftotext بيطلّع حاجات ثابتة في المذكرات دي: «رت» مكان «تر»، «أل» مكان «لأ»،
+// «يف» مكان «في»، أرقام عربية، نقط وحروف سايبة. بنصلّحها هنا مرة واحدة.
+const WORD_FIX = {
+  'يف': 'في',
+  'أل': 'لا',
+  'ال': '',
+};
+function cleanWord(w) {
+  if (WORD_FIX[w] != null) return WORD_FIX[w];
+  var x = w;
+  x = x.replace(/الرت/g, 'التر');                      // الرتم/بالرتتيب → الترم/بالترتيب
+  x = x.replace(/(^|[وبلكف])أل(?=.)/g, '$1لأ');         // ألن/وألن → لأن/ولأن
+  if (/^رت/.test(x) && x.length > 4) x = 'تر' + x.slice(2);
+  return x;
+}
+function cleanText(t) {
+  return String(t || '')
+    .replace(/[\u2022\u25AA\u00B7\u25A0\u25A1\u2023\u2043]/g, ' ')
+    .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+    .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
+    .split(/\s+/)
+    .map(function (w) {
+      if (!w) return '';
+      var m = w.match(/^([^\u0621-\u064A]*)([\u0621-\u064A]+)([^\u0621-\u064A]*)$/);
+      if (!m) return w;
+      var fixed = cleanWord(m[2]);
+      if (fixed === '') return m[1].trim() + m[3].trim();
+      if (fixed.length === 1 && 'أبجدملهو'.indexOf(fixed) !== -1) return m[1].trim() + m[3].trim();
+      return m[1] + fixed + m[3];
+    })
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function pageTexts(pdf) {
   const raw = execFileSync('pdftotext', ['-layout', pdf, '-'], { maxBuffer: 1 << 28 }).toString('utf8');
   return raw.split('\f').map((p) => p.replace(/[\u202a-\u202e\u2066-\u2069]/g, ''));
@@ -73,7 +110,10 @@ for (const doc of documents) {
       .filter((l) => !drop.has(l))
       .filter((l) => !/^bogamal\.(vercel\.app|com)$/i.test(l));
     let body = lines.join(' ').replace(/\s+/g, ' ').trim();
-    body = fixLigatures(body);
+    body = cleanText(fixLigatures(body))
+      .replace(/([0-9])([\u0621-\u064A])/g, '$1 $2')
+      .replace(/([\u0621-\u064A])([0-9])/g, '$1 $2')
+      .replace(/\s{2,}/g, ' ');
     if (!body) return;
     if (body.length > 1100) body = body.slice(0, 1100);
     totalChars += body.length;
