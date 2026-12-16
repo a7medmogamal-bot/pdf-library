@@ -130,6 +130,18 @@
     }
     return null;
   }
+  function unitsMatching(t) {
+    var out = [];
+    subjects.forEach(function (s) {
+      s.units.forEach(function (u) {
+        var words = [u.name].concat(u.aliases || []);
+        for (var i = 0; i < words.length; i++) {
+          if (matchesWord(t, words[i])) { out.push(u); return; }
+        }
+      });
+    });
+    return out;
+  }
   function allUnits() {
     var out = [];
     subjects.forEach(function (s) { s.units.forEach(function (u) { out.push(u); }); });
@@ -506,6 +518,17 @@
     if (ans) { addUser(text); say(ans); return; }
 
     var subjectId = subjectFromText(t);
+    // وحدة من غير مادة، وموجودة في أكتر من مادة؟ نسأل المادة بدل ما نخمّن
+    if (!subjectId && !answers.subject && subjects.length > 1) {
+      var hits = unitsMatching(t);
+      var distinct = {};
+      hits.forEach(function (u) { distinct[u.subject] = 1; });
+      if (Object.keys(distinct).length > 1) {
+        addUser(text);
+        say('الوحدة دي موجودة في أكتر من مادة — أنهي مادة؟');
+        return;
+      }
+    }
     var unit = unitFromText(t, subjectId || answers.subject || null);
     if (unit && !subjectId) subjectId = unit.subject;
     var memo = hasAny(t, MEMO_WORDS);

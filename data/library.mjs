@@ -81,6 +81,7 @@ export const units = [
   {
     id: 'h1',
     subject: 'history',
+    questions: 40,
     name: 'الوحدة الأولى',
     aliases: ['الاولي', 'الاول', 'اولي', 'الاوله', '1'],
     title: 'مصر بين الماضي والحاضر',
@@ -95,6 +96,7 @@ export const units = [
   {
     id: 'h2',
     subject: 'history',
+    questions: 40,
     name: 'الوحدة الثانية',
     aliases: ['التانيه', 'الثانيه', 'التاني', 'الثاني', '2'],
     title: 'تحولات القوة وبناء الوعي بمصر في العصر الحديث والمعاصر',
@@ -109,6 +111,7 @@ export const units = [
   {
     id: 'h3',
     subject: 'history',
+    questions: 40,
     name: 'الوحدة الثالثة',
     aliases: ['التالته', 'الثالثه', 'التالت', 'الثالث', '3'],
     title: 'مصر وقضايا التحرر الوطني في الوطن العربي وإفريقيا',
