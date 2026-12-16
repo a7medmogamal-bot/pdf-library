@@ -63,7 +63,7 @@
     return norm(s).split(' ').filter(Boolean).map(stem).filter(function (t) { return t.length > 0; });
   }
   var STOP = ('من في علي على عن الي هذا هذه ده دي التي الذي اللي ما لا ان كان قد ثم او و ب ل ك هو هي هم انا احنا ' +
-    'فين فينو ازاي ليه لماذا امتي متي مين معني يعني معناها اذاكر ادرس عايز عاوز ابغى ابي عرف قولي قوللي ' +
+    'فين فينو ازاي ليه لماذا امتي متي مين معني يعني معناها اذاكر ادرس عايز عاوز ابغى ابي عرف قولي قوللي اعرف احمل اقرا اشوف شوف ' +
     'ايه يعني عايز عاوز يتيمه عايزه ممكن لو كمان بس كل حاجه حاجة عندك عندي ليا ليه فيها فيه بي با ' +
     'the a an of in on to for and or is are what which how many').split(' ');
 
@@ -139,6 +139,11 @@
   }
   var V = vocab();
 
+  // مواد المدرسة اللي مش في المكتبة — لو الطالب سأل عنها بنرفض على طول
+  var OTHER_SUBJECTS = ['رياضيات', 'رياضه', 'فيزياء', 'فيزيا', 'كيمياء', 'كيميا', 'احياء', 'أحياء',
+    'فلسفه', 'فلسفة', 'منطق', 'علم نفس', 'اجتماع', 'جغرافيا', 'جيولوجيا', 'لغه عربيه', 'عربي', 'عربى',
+    'فرنساوي', 'فرنساوى', 'الماني', 'ألماني', 'اسباني', 'إسباني', 'ايطالي', 'إيطالي', 'احصاء', 'إحصاء', 'دين'];
+
   var ORD = { 'الاول': 1, 'اولي': 1, 'الاولي': 1, 'الاوله': 1, 'التاني': 2, 'الثاني': 2, 'التانيه': 2, 'الثانيه': 2, 'التالته': 3, 'الثالثه': 3, 'التالت': 3, 'الثالث': 3, 'الرابعه': 4, 'الرابع': 4, 'الخامسه': 5, 'الخامس': 5, 'السادسه': 6, 'السادس': 6, 'الاخيره': -1, 'الاخير': -1 };
 
   var W = {
@@ -153,6 +158,12 @@
     big: ['اكبر', 'اصغر', 'اطول', 'اقصر', 'biggest', 'largest'],
     solve: ['حل', 'حلول', 'اجابه', 'اجابات', 'مراجعه', 'امتحان', 'اختبار', 'تقييم'],
   };
+  function wantsAll(qt) {
+    var j = ' ' + qt.join(' ') + ' ';
+    return ['كلهم', 'كل الوحدات', 'الوحدات كلها', 'كل الملفات', 'كل حاجه', 'كل حاجة'].some(function (w) {
+      return j.indexOf(' ' + norm(w) + ' ') !== -1;
+    });
+  }
   function hasWord(qt, list) {
     for (var i = 0; i < list.length; i++) {
       var w = norm(list[i]);
@@ -161,6 +172,22 @@
       }
     }
     return false;
+  }
+  // الرقم اللي جنب كلمة معينة (قبلها أو بعدها)
+  function ordNear(qt, words) {
+    for (var i = 0; i < qt.length; i++) {
+      for (var w = 0; w < words.length; w++) {
+        if (tokSim(qt[i], norm(words[w])) < 0.9) continue;
+        for (var k = 1; k <= 2; k++) {
+          var a = qt[i - k], b = qt[i + k];
+          if (a != null && (ORD[a] != null || ORD['ال' + a] != null)) return ORD[a] != null ? ORD[a] : ORD['ال' + a];
+          if (b != null && (ORD[b] != null || ORD['ال' + b] != null)) return ORD[b] != null ? ORD[b] : ORD['ال' + b];
+          if (a != null && /^[0-9]+$/.test(a)) return Number(a);
+          if (b != null && /^[0-9]+$/.test(b)) return Number(b);
+        }
+      }
+    }
+    return null;
   }
   function ordinalIn(qt) {
     for (var i = 0; i < qt.length; i++) {
@@ -176,6 +203,15 @@
   }
 
   // ---------- تحليل السؤال ----------
+  function otherSubject(raw) {
+    var n = norm(raw);
+    for (var i = 0; i < OTHER_SUBJECTS.length; i++) {
+      var w = norm(OTHER_SUBJECTS[i]);
+      if (w && n.indexOf(w) !== -1) return OTHER_SUBJECTS[i];
+    }
+    return null;
+  }
+
   function parse(raw) {
     var qt = toks(raw).filter(function (t) { return STOP.indexOf(t) === -1 || /^[0-9]+$/.test(t); });
     var p = {
@@ -189,9 +225,14 @@
       x.phrases.forEach(function (ph) { best = Math.max(best, phraseScore(qt, ph)); });
       if (best >= 0.6) p.subjects.push({ s: x.s, score: best });
     });
+    var hasUnitWord = hasWord(qt, W.unitsW);
     V.unitsV.forEach(function (x) {
       var best = 0;
-      x.phrases.forEach(function (ph) { best = Math.max(best, phraseScore(qt, ph)); });
+      x.phrases.forEach(function (ph) {
+        var isOrdinalOnly = /^[0-9]+$/.test(norm(ph)) || /^ال?(اول|تاني|تالت|رابع|خامس|اخير)/.test(norm(ph));
+        if (isOrdinalOnly && !hasUnitWord) return;      // «الترم الأول» مش وحدة
+        best = Math.max(best, phraseScore(qt, ph));
+      });
       if (best >= 0.6) p.units.push({ u: x.u, score: best });
     });
     V.lessonsV.forEach(function (x) {
@@ -211,6 +252,14 @@
     if (p.subjects[0]) p.subjectId = p.subjects[0].s.id;
     if (p.subjectId) {
       p.units = p.units.filter(function (x) { return x.u.subject === p.subjectId; });
+      if (hasWord(qt, W.unitsW) && !hasWord(qt, W.compare)) {
+        var unitOrd = ordNear(qt, ['وحده', 'وحدات', 'unit']);
+        if (unitOrd != null) {
+          var us = (subjectById[p.subjectId] || {}).units || [];
+          var byOrd = unitOrd === -1 ? us[us.length - 1] : us[unitOrd - 1];
+          if (byOrd) { p.units = [{ u: byOrd, score: 1 }]; p.ord = unitOrd; }
+        }
+      }
       p.lessons = p.lessons.filter(function (x) { return x.u.subject === p.subjectId; });
       p.docs = p.docs.filter(function (x) { return x.d.subject === p.subjectId; });
     }
@@ -229,6 +278,7 @@
         if (p.subjectId) p.subjectId = picked.subject;
       }
     }
+    var lessonOrd = ordNear(qt, ['درس', 'دروس', 'lesson']);
     var lessonAsk = false;
     for (var qi = 0; qi < qt.length - 1; qi++) {
       var a1 = ORD[qt[qi + 1]] != null || ORD['ال' + qt[qi + 1]] != null;
@@ -237,9 +287,9 @@
       if (a2 && (qt[qi + 1] === 'درس' || qt[qi + 1] === 'دروس' || qt[qi + 1] === 'lesson')) lessonAsk = true;
     }
     p.lessonAsk = lessonAsk;
-    if (!p.lesson && lessonAsk && p.ord != null && p.unit) {
+    if (!p.lesson && lessonAsk && lessonOrd != null && p.unit) {
       var ls = p.unit.lessons || [];
-      p.lesson = (p.ord === -1 ? ls[ls.length - 1] : ls[p.ord - 1]) || null;
+      p.lesson = (lessonOrd === -1 ? ls[ls.length - 1] : ls[lessonOrd - 1]) || null;
     }
     // كود درس زي 2-1 أو ١-٢
     var code = String(raw).replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
@@ -416,7 +466,21 @@
     return null;
   }
 
+  function answerUnitOutOfRange(p) {
+    if (!p.subjectId || !p.ordUnit || p.ord == null || p.ord === -1) return null;
+    var us = (subjectById[p.subjectId] || {}).units || [];
+    if (p.ord <= us.length) return null;
+    return {
+      text: subjectById[p.subjectId].name + ' فيها ' + unitsLabel(us.length) + ' بس: ' +
+        us.map(function (u) { return u.name + ' — ' + u.title; }).join('، ') + '.',
+      doc: subjectById[p.subjectId].booklet || null,
+    };
+  }
+
   function answerContent(p) {
+    if (p.unit && /(اسمها|اسمه|اسم |اسم ايه|بتتكلم عن ايه|عن ايه)/.test(norm(p.raw))) {
+      return { text: subjectById[p.unit.subject].name + ' · ' + unitLine(p.unit) + '.', doc: docById[p.unit.doc] };
+    }
     if (!p.want.content && !p.want.memo) return null;
     var unit = p.unit, subject = p.subjectId ? subjectById[p.subjectId] : (unit ? subjectById[unit.subject] : null);
     if (unit) {
@@ -444,9 +508,16 @@
   function partialDocs(qt) {
     var out = [];
     V.docsV.forEach(function (x) {
-      var best = 0;
-      x.phrases.forEach(function (ph) { best = Math.max(best, phraseScore(qt, ph)); });
-      if (best >= 0.4) out.push({ d: x.d, score: best });
+      var best = 0, cover = 0;
+      x.phrases.forEach(function (ph) {
+        var sc = phraseScore(qt, ph);
+        if (sc > best) {
+          best = sc;
+          var tt = toks(ph);
+          cover = tt.filter(function (w) { return qt.some(function (q) { return tokSim(q, w) >= 0.8; }); }).length;
+        }
+      });
+      if (best >= 0.4) out.push({ d: x.d, score: best + cover * 0.35 });
     });
     return out.sort(function (a, b) { return b.score - a.score; }).slice(0, 3);
   }
@@ -588,12 +659,28 @@
   }
 
   // ---------- القرار ----------
+  function exactDoc(p) {
+    var n = ' ' + norm(p.raw) + ' ';
+    var best = null;
+    data.documents.forEach(function (d) {
+      var t = norm(d.title);
+      if (t && n.indexOf(' ' + t + ' ') !== -1) {
+        if (!best || t.length > norm(best.title).length) best = d;
+      }
+    });
+    return best;
+  }
+
   function decide(p) {
     var asksMeaning = /(معني|معنى|يعني|معناها|تعريف|يعني ايه|meaning)/.test(norm(p.raw));
     if (asksMeaning) return null;
     if (!p.unit && !p.lesson && !p.doc && hasWord(p.qt, ['فصل', 'فصول', 'chapter'])) {
       return { text: 'المكتبة مقسّمة وحدات ودروس مش فصول. المواد: ' +
         subjects.map(function (s) { return s.name + ' (' + unitsLabel(s.units.length) + ')'; }).join('، ') + '.' };
+    }
+    if (wantsAll(p.qt) || /كل حاجه|كل حاجة|كل الملفات|الكل/.test(norm(p.raw))) {
+      return { text: 'المكتبة فيها ' + data.documents.length + ' مذكرات:\n' +
+        data.documents.map(function (d) { return '• ' + d.title + ' (' + pagesLabel(d.pages) + ')'; }).join('\n'), doc: null, listAll: true };
     }
     if (p.want.compare) {
       var c = answerCompare(p);
@@ -605,8 +692,17 @@
     }
     var a = answerAttribute(p);
     if (a) return a;
+    var oor = answerUnitOutOfRange(p);
+    if (oor) return oor;
     var n = answerCount(p);
     if (n) return n;
+    var cands = partialDocs(p.qt);
+    if (cands.length && (!cands[1] || cands[0].score >= cands[1].score * 1.5)) {
+      var cd = cands[0].d;
+      var cfact = p.want.count ? factFor(cd, p.qt) : null;
+      if (p.want.count && cfact) return { text: cd.title + ' — ' + cfact + '.', doc: cd };
+      if (!p.want.count && cands[0].score >= 1.2) return { text: cd.title + ' — ' + pagesLabel(cd.pages) + ' · ' + cd.size + '.', doc: cd };
+    }
     var ct = answerContent(p);
     if (ct) return ct;
     if (p.unit) {
@@ -1000,7 +1096,18 @@
       return;
     }
 
+    var missing = otherSubject(text);
+    if (missing) {
+      addUser(text);
+      return say('مفيش عندي ' + missing + ' — المكتبة فيها ' + subjects.map(function (s) { return s.name; }).join('، ') +
+        ' بس. اكتب اسم مادة من دول أو اسم مذكرة، وأنا أوصلك.');
+    }
     var meaning = /(معني|معنى|يعني|معناها|تعريف|meaning)/.test(norm(text));
+    var exact = exactDoc(p);
+    if (exact && !p.unit && !p.lesson) {
+      var fx = p.want.count ? factFor(exact, p.qt) : null;
+      return showAnswer({ text: exact.title + (fx ? ' — ' + fx : ' — ' + pagesLabel(exact.pages) + ' · ' + exact.size) + '.', doc: exact }, text);
+    }
     var ans = decide(p);
     if (ans) { showAnswer(ans, text); return; }
 
@@ -1017,6 +1124,11 @@
       var asksForThing = /(مراجعه|مراجعة|ملخص شامل|امتحان شامل|بوكليت|كتاب خارجي)/.test(norm(text));
       if (asksForThing && !p.doc && !p.unit) {
         return say('مفيش عندي حاجة اسمها كده. اللي عندي: ' +
+          data.documents.map(function (d) { return d.title; }).join('، ') + '.');
+      }
+      var knownTerm = p.qt.some(function (t) { return t.length > 2 && STOP.indexOf(t) === -1 && DF && DF[t] > 0; });
+      if (!knownTerm && !p.doc && !p.unit) {
+        return say('مفيش عندي حاجة عن كده. اللي عندي: ' +
           data.documents.map(function (d) { return d.title; }).join('، ') + '.');
       }
       var strongEnough = hit && (hit.hit >= Math.min(2, hit.terms) || (hit.hit === 1 && hit.terms === 1 && hit.score > 6));

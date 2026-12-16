@@ -629,6 +629,7 @@ export function renderAssistant(ctx) {
       pages: d.pages,
       size: d.size,
       questions: d.questions || null,
+      updated: d.updated || '',
       facts: d.facts || [],
       lessonCount: (subjById[d.subject] && (subjById[d.subject].units || [])
         .filter((u) => u.doc === d.id).reduce((n, u) => n + (u.lessons || []).length, 0)) || 0,
