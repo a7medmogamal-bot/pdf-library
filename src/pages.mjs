@@ -147,7 +147,7 @@ function docCard(doc) {
       <span class="chip chip-${doc.type}">${esc(doc.typeName)}</span>
       <span class="doc-title">${esc(doc.title)}</span>
       <span class="doc-desc">${esc(doc.desc)}</span>
-      <span class="doc-meta">${pagesLabel(doc.pages)} · ${num(doc.size)}</span>
+      <span class="doc-meta">${pagesLabel(doc.pages)} · ${num(doc.size)}${(doc.facts || []).map((f) => ' · ' + esc(f)).join('')}</span>
     </span>
   </a>`;
 }
@@ -321,7 +321,8 @@ export function renderStage(ctx, stage, stageDocs) {
 export function renderSubject(ctx, subject) {
   const { site } = ctx;
   const docs = subject.docs || [];
-  const booklet = docs.find((d) => !d.unitId);
+  const booklets = docs.filter((d) => !d.unitId).sort((a, b) => (a.order || 0) - (b.order || 0));
+  const booklet = booklets[0];
   const unitDocs = subject.units.filter((u) => docs.some((d) => d.id === u.doc));
 
   const block = (id, title, hint, doc) => `<section class="subject-block" id="s-${id}" aria-labelledby="s-${id}-h">
@@ -337,6 +338,7 @@ export function renderSubject(ctx, subject) {
   // من غير أي أرقام صفحات أو أسئلة، عشان مايتقراش إن الوحدة هي الملف.
   // عنوان الوحدة: العربي في العنوان، والاسم الإنجليزي في سطر صغير تحته
   const unitHead = (u) => {
+    if (u.titleAr) return { h: u.name + ' — ' + u.titleAr, sub: u.title };
     const parts = String(u.title || '').split(' — ');
     const latin = parts.filter((x) => /[A-Za-z]/.test(x)).join(' — ');
     const arabic = parts.filter((x) => !/[A-Za-z]/.test(x)).join(' — ');
@@ -370,7 +372,13 @@ export function renderSubject(ctx, subject) {
   };
 
   const blocks = [
-    booklet ? block('all', esc('المذكرة الكاملة'), pagesLabel(booklet.pages), booklet) : '',
+    booklets.length ? `<section class="subject-block" id="s-all" aria-labelledby="s-all-h">
+        <div class="subject-head">
+          <h2 id="s-all-h">${esc(booklets.length > 1 ? 'المذكرات الكاملة' : 'المذكرة الكاملة')}</h2>
+          <span class="subject-hint">${esc(booklets.map((d) => pagesLabel(d.pages)).join(' · '))}</span>
+        </div>
+        <div class="doc-grid">${booklets.map(docCard).join('')}</div>
+      </section>` : '',
     ...unitDocs.map((u) => {
       const d = docs.find((x) => x.id === u.doc);
       if (!d || !d.unitId) return unitRow(u);
@@ -381,7 +389,7 @@ export function renderSubject(ctx, subject) {
   ].filter(Boolean).join('\n');
 
   const jump = [
-    booklet ? `<a class="jump" href="#s-all">المذكرة الكاملة</a>` : '',
+    booklets.length ? `<a class="jump" href="#s-all">${booklets.length > 1 ? 'المذكرات الكاملة' : 'المذكرة الكاملة'}</a>` : '',
     ...unitDocs.map((u) => `<a class="jump" href="#s-${u.id}">${esc(u.name)}</a>`),
   ].filter(Boolean).join('');
 
@@ -455,6 +463,7 @@ export function renderDoc(ctx, doc) {
           ${doc.unit ? `<div><dt>بيغطي</dt><dd>${esc(doc.unit)}</dd></div>` : ''}
           <div><dt>عدد الصفحات</dt><dd>${pagesLabel(doc.pages)}</dd></div>
           <div><dt>حجم الملف</dt><dd>${num(doc.size)}</dd></div>
+          ${(doc.facts || []).map((f, i) => `<div><dt>${i === 0 ? 'بيغطي' : 'فيه'}</dt><dd>${esc(f)}</dd></div>`).join('')}
           <div><dt>آخر تحديث</dt><dd>${dateLabel(doc.updated)}</dd></div>
         </dl>
 
