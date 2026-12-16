@@ -332,6 +332,19 @@ export const documents = [
     facts: ['553 سؤالًا'],
     updated: '2026-12-17',
   },
+  {
+    id: 'english-vocabulary-term1',
+    stage: 'sec2',
+    subject: 'english',
+    type: 'note',
+    unit: 'الوحدات 1-5',
+    order: 5,
+    title: 'مذكرة المفردات',
+    desc: 'كلمات كل درس من جيم والعمالقة، وقائمة كلمات لكل وحدة، وكلمات قصة المعاصر في آخر المذكرة.',
+    file: 'english-vocabulary-term1.pdf',
+    facts: ['20 درسًا', '1595 كلمة'],
+    updated: '2026-12-17',
+  },
   // ---------- التاريخ: مذكرة واحدة للترم كله ----------
   {
     id: 'history-term1',
