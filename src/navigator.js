@@ -63,7 +63,7 @@
     return norm(s).split(' ').filter(Boolean).map(stem).filter(function (t) { return t.length > 0; });
   }
   var STOP = ('من في علي على عن الي هذا هذه ده دي التي الذي اللي ما لا ان كان قد ثم او و ب ل ك هو هي هم انا احنا ' +
-    'فين فينو ازاي ليه لماذا امتي متي مين معني يعني معناها اذاكر ادرس عايز عاوز ابغى ابي عرف قولي قوللي اعرف احمل اقرا اشوف شوف ' +
+    'فين فينو ازاي ليه لماذا امتي متي مين معني يعني معناها اذاكر ادرس عايز عاوز ابغى ابي عرف قولي قوللي اعرف احمل اقرا اشوف شوف بيتكلم بتتكلم الكلام كلام بيقول بتقول ' +
     'ايه يعني عايز عاوز يتيمه عايزه ممكن لو كمان بس كل حاجه حاجة عندك عندي ليا ليه فيها فيه بي با ' +
     'the a an of in on to for and or is are what which how many').split(' ');
 
@@ -619,7 +619,28 @@
     if (out.length > (max || 300)) out = out.slice(0, max || 300).replace(/\s+\S*$/, '') + '…';
     return out;
   }
-  function searchIndex(qt, preferDocIds) {
+  // أندر كلمة في السؤال: لو مش موجودة في المكتبة خالص، أو مش في المقطع، مفيش إجابة
+  function rarestTerm(terms) {
+    var best = null, bestIdf = -1, missing = null;
+    terms.forEach(function (t) {
+      var df = (DF && DF[t]) || 0;
+      if (df === 0) { if (!missing || t.length > missing.length) missing = t; return; }
+      var v = idf(t);
+      if (v > bestIdf) { bestIdf = v; best = t; }
+    });
+    return { term: missing || best, missing: !!missing };
+  }
+  function appearsIn(term, text) {
+    var nt = toks(text);
+    for (var i = 0; i < nt.length; i++) if (tokSim(term, nt[i]) >= 0.8) return true;
+    return false;
+  }
+  function refuseTopic(text) {
+    return say('مفيش عندي حاجة عن «' + text + '». المكتبة بتغطي ' +
+      subjects.map(function (s) { return s.name + ' (' + s.count + ' ملف)'; }).join('، ') + '.');
+  }
+
+  function searchIndex(qt, preferDocIds, mustTerm) {
     if (!IDX) return null;
     var terms = qt.filter(function (t) { return t.length > 2 && STOP.indexOf(t) === -1; });
     if (!terms.length) return null;
@@ -630,6 +651,7 @@
       var bonus = preferDocIds && preferDocIds.indexOf(id) !== -1 ? 1.35 : 1;
       IDX.pages[id].forEach(function (pg) {
         var nt = toks(pg.t);
+        if (mustTerm && !nt.some(function (w) { return tokSim(mustTerm, w) >= 0.8; })) return;
         var sc = 0, hit = 0, head = 0;
         terms.forEach(function (q) {
           var local = 0;
@@ -678,7 +700,8 @@
       return { text: 'المكتبة مقسّمة وحدات ودروس مش فصول. المواد: ' +
         subjects.map(function (s) { return s.name + ' (' + unitsLabel(s.units.length) + ')'; }).join('، ') + '.' };
     }
-    if (wantsAll(p.qt) || /كل حاجه|كل حاجة|كل الملفات|الكل/.test(norm(p.raw))) {
+    var rawTokens = ' ' + toks(p.raw).join(' ') + ' ';
+    if (wantsAll(p.qt) || / (كل حاجه|كل حاجة|كل الملفات|كلهم|الكل) /.test(rawTokens)) {
       return { text: 'المكتبة فيها ' + data.documents.length + ' مذكرات:\n' +
         data.documents.map(function (d) { return '• ' + d.title + ' (' + pagesLabel(d.pages) + ')'; }).join('\n'), doc: null, listAll: true };
     }
@@ -1071,6 +1094,12 @@
   function handleText(raw) {
     var text = String(raw || '').trim();
     if (!text) return;
+    var nraw0 = ' ' + norm(text) + ' ';
+    if (/( كل حاجه | كل حاجة | كل الملفات | كلهم | الكل )/.test(nraw0)) {
+      addUser(text);
+      return say('المكتبة فيها ' + data.documents.length + ' مذكرات:\n' +
+        data.documents.map(function (d) { return '• ' + d.title + ' (' + pagesLabel(d.pages) + ')'; }).join('\n'));
+    }
     var p = parse(text);
     if (!p.qt.length) return;
     if (input) input.value = '';
@@ -1119,18 +1148,16 @@
     addUser(text);
     loadIndex().then(function (idx) {
       if (!idx) { return showMiss(p, text); }
-      var hit = searchIndex(p.qt, prefer);
+      var terms = p.qt.filter(function (t) { return t.length > 2 && STOP.indexOf(t) === -1; });
+      var rare = rarestTerm(terms);
+      if (!terms.length || !rare.term || rare.missing) return refuseTopic(text);
+      var hit = searchIndex(p.qt, prefer, rare.term);
       if (hit) hit.termsList = p.qt;
+      if (!hit) return refuseTopic(text);
       var asksForThing = /(مراجعه|مراجعة|ملخص شامل|امتحان شامل|بوكليت|كتاب خارجي)/.test(norm(text));
-      if (asksForThing && !p.doc && !p.unit) {
-        return say('مفيش عندي حاجة اسمها كده. اللي عندي: ' +
-          data.documents.map(function (d) { return d.title; }).join('، ') + '.');
-      }
+      if (asksForThing && !p.doc && !p.unit) return refuseTopic(text);
       var knownTerm = p.qt.some(function (t) { return t.length > 2 && STOP.indexOf(t) === -1 && DF && DF[t] > 0; });
-      if (!knownTerm && !p.doc && !p.unit) {
-        return say('مفيش عندي حاجة عن كده. اللي عندي: ' +
-          data.documents.map(function (d) { return d.title; }).join('، ') + '.');
-      }
+      if (!knownTerm && !p.doc && !p.unit) return refuseTopic(text);
       var strongEnough = hit && (hit.hit >= Math.min(2, hit.terms) || (hit.hit === 1 && hit.terms === 1 && hit.score > 6));
       if (meaning && hit && hit.hit >= 1 && /معني|يعني|تعريف/.test(hit.text)) strongEnough = true;
       if (strongEnough) return showHit(hit, text);
@@ -1158,7 +1185,7 @@
     });
   }
 
-  if (location.search.indexOf('debug') !== -1) window.__dbg = { parse: parse, decide: decide, ambiguousUnit: ambiguousUnit, unitIndex: unitIndex, V: V, phraseScore: phraseScore, toks: toks, tokSim: tokSim };
+  if (location.search.indexOf('debug') !== -1) window.__dbg = { parse: parse, decide: decide, ambiguousUnit: ambiguousUnit, unitIndex: unitIndex, V: V, phraseScore: phraseScore, toks: toks, tokSim: tokSim, df: function () { return DF; }, load: loadIndex };
 
   run(false);
 })();
