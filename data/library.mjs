@@ -85,7 +85,7 @@ export const units = [
     aliases: ['الاولي', 'الاول', 'unit 1', 'unit1', 'الرفاهية', 'الرفاهيه', 'well-being', 'wellbeing'],
     title: 'Living Well in a Complex World',
     doc: 'english-term1',
-    titleAr: 'الرفاهية',
+    titleAr: 'العيش الجيد في عالم معقّد',
     lessons: [
       { code: '1-1', title: 'Social Media and Self-Image' },
       { code: '1-2', title: 'Exploring Modern Lifestyles' },
@@ -100,7 +100,7 @@ export const units = [
     aliases: ['التانيه', 'الثانيه', 'التاني', 'الثاني', 'unit 2', 'unit2', 'الخبرات', 'experiences'],
     title: 'Leisure Time',
     doc: 'english-term1',
-    titleAr: 'الخبرات',
+    titleAr: 'وقت الفراغ',
     lessons: [
       { code: '2-1', title: 'Screen Time and Young People' },
       { code: '2-2', title: 'Creative Arts as Leisure Activities' },
@@ -115,7 +115,7 @@ export const units = [
     aliases: ['التالته', 'الثالثه', 'التالت', 'الثالث', 'unit 3', 'unit3', 'الهوية', 'الهويه', 'identity'],
     title: 'Echoes of the Past',
     doc: 'english-term1',
-    titleAr: 'الهوية',
+    titleAr: 'أصداء الماضي',
     lessons: [
       { code: '3-1', title: 'Sites of Memory' },
       { code: '3-2', title: 'The Museum as a Storyteller' },
@@ -130,7 +130,7 @@ export const units = [
     aliases: ['الرابعه', 'الرابع', 'unit 4', 'unit4', 'الاستهلاك', 'الاختيار', 'consumption and choice'],
     title: 'The Power of Choice',
     doc: 'english-term1',
-    titleAr: 'الاستهلاك والاختيار',
+    titleAr: 'قوة الاختيار',
     lessons: [
       { code: '4-1', title: 'Food Waste' },
       { code: '4-2', title: 'Beyond the Brand' },
@@ -145,7 +145,7 @@ export const units = [
     aliases: ['الخامسه', 'الخامس', 'unit 5', 'unit5', 'مشاركة الكوكب', 'الكوكب', 'sharing the planet'],
     title: 'The Greenhouse Effect',
     doc: 'english-term1',
-    titleAr: 'مشاركة الكوكب',
+    titleAr: 'الاحتباس الحراري',
     lessons: [
       { code: '5-1', title: 'The Climate Crisis' },
       { code: '5-2', title: 'Renewable Energy' },
