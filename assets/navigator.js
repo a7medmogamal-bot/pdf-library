@@ -305,7 +305,14 @@
       img.loading = 'lazy';
       cover.appendChild(img);
     } else {
-      cover.appendChild(el('span', 'cover-blank', 'PDF'));
+      var tile = el('span', 'cover-blank');
+      tile.setAttribute('aria-hidden', 'true');
+      var brand = el('span', 'cb-brand', 'BOGAMAL');
+      brand.appendChild(el('i', 'cb-dot'));
+      tile.appendChild(brand);
+      tile.appendChild(el('span', 'cb-rule'));
+      tile.appendChild(el('span', 'cb-title', doc.title));
+      cover.appendChild(tile);
     }
     var body = el('div', 'result-body');
     body.appendChild(el('span', 'chip chip-' + doc.type, doc.typeName));
