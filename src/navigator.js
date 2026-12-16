@@ -30,8 +30,9 @@
     subjectById[s.id] = s;
     s.units = (s.units || []).filter(function (u) { return docById[u.doc]; });
     s.units.forEach(function (u) { u.subject = s.id; unitById[u.id] = u; });
-    s.booklet = null;
-    data.documents.forEach(function (d) { if (d.subject === s.id && !d.unitId) s.booklet = d; });
+    s.booklets = data.documents.filter(function (d) { return d.subject === s.id && !d.unitId; })
+      .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+    s.booklet = s.booklets[0] || null;
   });
 
   // ---------- تطبيع عربي ----------
@@ -79,15 +80,25 @@
     return prev[b.length];
   }
   // تشابه كلمة من السؤال مع كلمة من الداتا
+  function strip(t) {
+    return String(t || '')
+      .replace(/^ال(?=[\u0621-\u064A]{2,})/, '')
+      .replace(/^و(?=[\u0621-\u064A]{3,})/, '');
+  }
   function tokSim(q, w) {
     if (!q || !w) return 0;
-    q = q.replace(/^ال(?=[\u0621-\u064A]{2,})/, '');
-    w = w.replace(/^ال(?=[\u0621-\u064A]{2,})/, '');
+    q = strip(q); w = strip(w);
+    if (!q || !w) return 0;
     if (q === w) return 1;
-    if (w.length >= 3 && q.indexOf(w) === 0) return 0.92;
-    if (q.length >= 3 && w.indexOf(q) === 0) return 0.9;
-    if (q.length >= 5 && w.length >= 5 && lev(q, w, 2) <= 2) return 0.78;
-    if (q.length >= 4 && w.length >= 4 && lev(q, w, 1) <= 1) return 0.7;
+    if (w.length >= 4 && q.indexOf(w) === 0) return 0.92;
+    if (q.length >= 4 && w.indexOf(q) === 0) return 0.9;
+    // تشابه حرفي بسيط: لازم أول حرف واحد، ونسبة الاختلاف صغيرة
+    if (q[0] === w[0] && Math.min(q.length, w.length) >= 4) {
+      var d = lev(q, w, 3);
+      var ratio = d / Math.max(q.length, w.length);
+      if (d <= 1) return 0.82;
+      if (ratio <= 0.22) return 0.72;
+    }
     return 0;
   }
   // كام كلمة من اسم معيّن ظهرت في السؤال
@@ -148,6 +159,7 @@
   function ordinalIn(qt) {
     for (var i = 0; i < qt.length; i++) {
       if (ORD[qt[i]] != null) return ORD[qt[i]];
+      if (ORD['ال' + qt[i]] != null) return ORD['ال' + qt[i]];
       if (/^[0-9]+$/.test(qt[i]) && Number(qt[i]) <= 12) return Number(qt[i]);
     }
     return null;
@@ -203,14 +215,19 @@
     // رقم + كلمة «وحدة» من غير اسم وحدة صريح
     if (!p.unit && p.ord != null && hasWord(qt, W.unitsW)) {
       var pool = p.subjectId ? (subjectById[p.subjectId] || {}).units || [] : allUnits();
-      if (p.ord === -1) p.unit = pool[pool.length - 1] || null;
-      else if (pool[p.ord - 1]) p.unit = pool[p.ord - 1];
-      if (p.unit) p.subjectId = p.unit.subject;
+      var picked = p.ord === -1 ? pool[pool.length - 1] : pool[p.ord - 1];
+      if (picked) {
+        p.unit = picked;
+        p.ordUnit = !p.subjectId;
+        if (p.subjectId) p.subjectId = picked.subject;
+      }
     }
     var lessonAsk = false;
     for (var qi = 0; qi < qt.length - 1; qi++) {
-      if ((qt[qi] === 'درس' || qt[qi] === 'دروس' || qt[qi] === 'lesson') && ORD[qt[qi + 1]] != null) lessonAsk = true;
-      if (ORD[qt[qi]] != null && (qt[qi + 1] === 'درس' || qt[qi + 1] === 'دروس' || qt[qi + 1] === 'lesson')) lessonAsk = true;
+      var a1 = ORD[qt[qi + 1]] != null || ORD['ال' + qt[qi + 1]] != null;
+      var a2 = ORD[qt[qi]] != null || ORD['ال' + qt[qi]] != null;
+      if ((qt[qi] === 'درس' || qt[qi] === 'دروس' || qt[qi] === 'lesson') && a1) lessonAsk = true;
+      if (a2 && (qt[qi + 1] === 'درس' || qt[qi + 1] === 'دروس' || qt[qi + 1] === 'lesson')) lessonAsk = true;
     }
     if (!p.lesson && lessonAsk && p.ord != null && p.unit) {
       var ls = p.unit.lessons || [];
@@ -225,10 +242,12 @@
       var cand = uni[uIdx - 1] || null;
       if (cand && cand.lessons && cand.lessons[lIdx - 1]) { p.unit = cand; p.lesson = cand.lessons[lIdx - 1]; p.subjectId = cand.subject; }
     }
+    var nraw = norm(raw);
+    var contentRe = /(محتوي|محتوى|محتويات|فهرس|فين|موضوع|بتتكلم|بيتكلم|عن ايه|فيها ايه|فيه ايه|ايه اللي في|ايه اللي جوه|what.*(inside|about))/;
     p.want = {
       compare: hasWord(qt, W.compare),
       count: hasWord(qt, W.count),
-      content: hasWord(qt, W.content),
+      content: contentRe.test(nraw) || hasWord(qt, W.content),
       pages: hasWord(qt, W.pages),
       questions: hasWord(qt, W.questions),
       lessons: hasWord(qt, W.lessonsW),
@@ -269,7 +288,7 @@
     if (n <= 10) return n + ' أسئلة';
     return n + ' سؤال';
   }
-  function unitLine(u) { return u.name + ' — ' + u.title; }
+  function unitLine(u) { return u.name + ' — ' + (u.titleAr ? u.titleAr + ' (' + u.title + ')' : u.title); }
   function lessonsOf(u) { return (u.lessons || []).map(function (l) { return l.title; }).join(' · '); }
   function subjectOfDoc(d) { return subjectById[d.subject] || { name: '' }; }
 
@@ -502,6 +521,11 @@
     if (n) return n;
     var ct = answerContent(p);
     if (ct) return ct;
+    if (p.unit) {
+      var u = p.unit, ud = docById[u.doc], us = subjectById[u.subject];
+      return { text: us.name + ' · ' + unitLine(u) + ' — ' + lessonsLabel((u.lessons || []).length) + '.', doc: ud };
+    }
+    if (p.doc) return { text: p.doc.title + ' — ' + pagesLabel(p.doc.pages) + ' · ' + p.doc.size + '.', doc: p.doc };
     return null;
   }
 
@@ -814,11 +838,16 @@
     return (s.units || []).findIndex(function (u) { return u.id === p.unit.id; }) + 1;
   }
   function ambiguousUnit(p) {
-    if (!p.unit || p.subjectId) return false;
-    var i = unitIndex(p);
-    var n = 0;
-    subjects.forEach(function (s) { if ((s.units || [])[i - 1]) n++; });
-    return n > 1;
+    if (p.subjectId) return false;
+    if (p.ordUnit && p.ord != null) {
+      var n = 0;
+      subjects.forEach(function (s) { if ((s.units || [])[p.ord - 1] || (p.ord === -1 && (s.units || []).length)) n++; });
+      return n > 1;
+    }
+    if (p.units.length > 1) {
+      return p.units[0].u.subject !== p.units[1].u.subject && (p.units[0].score - p.units[1].score) < 0.15;
+    }
+    return false;
   }
 
   function showAnswer(ans, text) {
@@ -859,7 +888,7 @@
     if (ambiguousUnit(p) && !pending) {
       addUser(text);
       say('الوحدة دي موجودة في أكتر من مادة — أنهي مادة؟').then(function () {
-        var i = unitIndex(p);
+        var i = p.ordUnit && p.ord != null ? p.ord : unitIndex(p);
         var items = subjects.filter(function (s) { return (s.units || [])[i - 1]; }).map(function (s) {
           var u = s.units[i - 1];
           return { value: s.id, label: s.name, hint: u.name + ' — ' + u.title };
