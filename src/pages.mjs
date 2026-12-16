@@ -338,7 +338,7 @@ export function renderSubject(ctx, subject) {
   // من غير أي أرقام صفحات أو أسئلة، عشان مايتقراش إن الوحدة هي الملف.
   // عنوان الوحدة: العربي في العنوان، والاسم الإنجليزي في سطر صغير تحته
   const unitHead = (u) => {
-    if (u.titleAr) return { h: u.name + ' — ' + u.titleAr, sub: u.title };
+    if (u.titleAr) return { h: u.name, sub: u.title + ' · ترجمة: ' + u.titleAr };
     const parts = String(u.title || '').split(' — ');
     const latin = parts.filter((x) => /[A-Za-z]/.test(x)).join(' — ');
     const arabic = parts.filter((x) => !/[A-Za-z]/.test(x)).join(' — ');
