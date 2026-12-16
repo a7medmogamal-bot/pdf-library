@@ -109,6 +109,7 @@ built.sort(
   (a, b) =>
     subjects.findIndex((s) => s.id === a.subject) - subjects.findIndex((s) => s.id === b.subject) ||
     types.findIndex((t) => t.id === a.type) - types.findIndex((t) => t.id === b.type) ||
+    (a.order || 0) - (b.order || 0) ||
     a.title.localeCompare(b.title, 'ar')
 );
 
