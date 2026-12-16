@@ -1,0 +1,62 @@
+{
+  "prog-note-1": {
+    "pages": 3
+  },
+  "prog-note-2": {
+    "pages": 3
+  },
+  "prog-note-3": {
+    "pages": 2
+  },
+  "prog-exam-1": {
+    "pages": 2
+  },
+  "prog-exam-2": {
+    "pages": 2
+  },
+  "prog-exam-3": {
+    "pages": 2
+  },
+  "prog-quiz-1": {
+    "pages": 1
+  },
+  "prog-quiz-2": {
+    "pages": 1
+  },
+  "prog-quiz-3": {
+    "pages": 1
+  },
+  "ai-note-1": {
+    "pages": 3
+  },
+  "ai-note-2": {
+    "pages": 3
+  },
+  "ai-note-3": {
+    "pages": 2
+  },
+  "ai-exam-1": {
+    "pages": 2
+  },
+  "ai-exam-2": {
+    "pages": 2
+  },
+  "ai-exam-3": {
+    "pages": 2
+  },
+  "ai-quiz-1": {
+    "pages": 1
+  },
+  "ai-quiz-2": {
+    "pages": 1
+  },
+  "progai-note-full": {
+    "pages": 62
+  },
+  "progai-exam-u1": {
+    "pages": 2
+  },
+  "progai-quiz-u1": {
+    "pages": 2
+  }
+}
