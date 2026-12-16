@@ -914,7 +914,7 @@
     });
   }
 
-  if (location.search.indexOf('debug') !== -1) window.__dbg = { parse: parse, decide: decide, ambiguousUnit: ambiguousUnit, unitIndex: unitIndex };
+  if (location.search.indexOf('debug') !== -1) window.__dbg = { parse: parse, decide: decide, ambiguousUnit: ambiguousUnit, unitIndex: unitIndex, V: V, phraseScore: phraseScore, toks: toks, tokSim: tokSim };
 
   run(false);
 })();
