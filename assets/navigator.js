@@ -297,7 +297,7 @@
       ]);
     }).then(function (picked) {
       if (picked === 'all') {
-        window.location.href = '/all/';
+        window.location.href = '/pdf-library/all/';
         return null;
       }
       return run();
