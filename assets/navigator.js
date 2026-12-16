@@ -260,8 +260,13 @@
     if (unit) {
       if (asksPages) return subject.name + ' · ' + unitLine(unit) + ' — ' + pagesLabel(doc.pages) +
         (unit.questions ? '، ' + questionsLabel(unit.questions) + ' بإجاباتها.' : '.');
-      if (asksQuestions) return subject.name + ' · ' + unitLine(unit) + ' فيها ' + questionsLabel(unit.questions) +
-        '، كلهم بإجابة نموذجية في نفس الملف.';
+      if (asksQuestions) {
+        if (!unit.questions) {
+          return subject.name + ' · ' + unitLine(unit) + ': المذكرة مش بتطبع عدد أسئلة للوحدة. دروسها: ' + lessonsList(unit) + '.';
+        }
+        return subject.name + ' · ' + unitLine(unit) + ' فيها ' + questionsLabel(unit.questions) +
+          '، كلهم بإجابة نموذجية في نفس الملف.';
+      }
       if (asksLessonsN) return subject.name + ' · ' + unitLine(unit) + ' فيها ' + lessonsLabel(unit.lessons.length) + '.';
       if (asksLessons) return subject.name + ' · ' + unitLine(unit) + ' — ' + lessonsLabel(unit.lessons.length) + ': ' + lessonsList(unit) + '.';
       return null;
@@ -271,7 +276,10 @@
     var booklet = subject.booklet;
     var totalLessons = subject.units.reduce(function (n, u) { return n + (u.lessons || []).length; }, 0);
     if (asksPages && memo && booklet) return subject.name + ' — ' + booklet.title + ': ' + pagesLabel(booklet.pages) + '.';
-    if (asksQuestions && memo && booklet) return subject.name + ' — ' + booklet.title + ' فيها ' + questionsLabel(booklet.questions) + '.';
+    if (asksQuestions && memo && booklet) {
+      if (!booklet.questions) return subject.name + ' — ' + booklet.title + ' مش بتطبع عدد أسئلة كلي؛ فيها ' + pagesLabel(booklet.pages) + '.';
+      return subject.name + ' — ' + booklet.title + ' فيها ' + questionsLabel(booklet.questions) + '.';
+    }
     if (asksLessonsN && memo) return subject.name + ' فيها ' + lessonsLabel(totalLessons) + ' على ' + unitsLabel(subject.units.length) + '.';
     if (asksLessons && memo && totalLessons) {
       return subject.name + ' — ' + lessonsLabel(totalLessons) + ' على ' + unitsLabel(subject.units.length) + ': ' +
