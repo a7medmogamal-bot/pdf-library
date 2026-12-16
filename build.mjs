@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { site, stages, subjects, types, documents } from './data/library.mjs';
+import { site, stages, subjects, types, units, documents } from './data/library.mjs';
 import { renderHome, renderStage, renderDoc, renderAll, renderAssistant, render404 } from './src/pages.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -127,7 +127,7 @@ for (const d of built) {
   counts.byStageSubjectType[skt] = (counts.byStageSubjectType[skt] || 0) + 1;
 }
 
-const ctx = { site, stages, subjects, types, documents: built, counts };
+const ctx = { site, stages, subjects, types, units, documents: built, counts };
 
 // ---------- الصفحات ----------
 write('index.html', renderHome(ctx));

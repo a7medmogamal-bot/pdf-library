@@ -481,11 +481,19 @@ export function render404(ctx) {
 //  المساعد
 // ============================================================
 export function renderAssistant(ctx) {
-  const { site, stages, subjects, types, documents } = ctx;
+  const { site, stages, subjects, types, units, documents } = ctx;
   const payload = {
     stages: stages.map((s) => ({ id: s.id, short: s.short, name: s.name, ready: !!s.ready })),
     subjects: subjects.map((s) => ({ id: s.id, name: s.name, hint: s.hint || '' })),
     types: types.map((t) => ({ id: t.id, name: t.name, hint: t.hint })),
+    units: units.map((u) => ({
+      id: u.id,
+      name: u.name,
+      title: u.title,
+      doc: u.doc,
+      questions: u.questions,
+      lessons: u.lessons,
+    })),
     documents: documents.map((d) => ({
       id: d.id,
       title: d.title,
@@ -495,6 +503,8 @@ export function renderAssistant(ctx) {
       type: d.type,
       pages: d.pages,
       size: d.size,
+      questions: d.questions || null,
+      unit: d.unit || '',
       cover: d.cover,
       url: d.url,
       fileUrl: d.fileUrl,
@@ -521,9 +531,18 @@ export function renderAssistant(ctx) {
     </header>
 
     <div class="chat">
+      <div class="prog" id="prog" aria-label="خطوات المساعد"></div>
       <div class="chat-log" id="log" role="log" aria-live="polite" aria-atomic="false"></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <label class="sr-only" for="say">اكتب سؤالك</label>
+        <input class="composer-in" id="say" name="say" type="text" enterkeyhint="send" placeholder="اكتب هنا… عايز الوحدة التانية">
+        <button class="composer-send" type="submit" aria-label="ابعت">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>
+        </button>
+      </form>
       <div class="chat-foot">
         <button class="btn btn-ghost btn-sm" id="restart" type="button">ابدأ من جديد</button>
+        <button class="btn btn-ghost btn-sm" id="back" type="button" hidden>رجوع خطوة</button>
         <a class="btn btn-ghost btn-sm" href="/all/">شوف كل الملفات</a>
       </div>
     </div>

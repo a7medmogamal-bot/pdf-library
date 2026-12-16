@@ -682,6 +682,91 @@ a.stage-card:hover { border-color: var(--line-strong); transform: translateY(-2p
   border-top: var(--bw) solid var(--line);
 }
 
+/* ---------- المساعد: الخطوات + الكتابة ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.prog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s5);
+  font-size: var(--t1);
+  color: var(--ink-faint);
+}
+.prog-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r-full);
+  line-height: 1.6;
+}
+.prog-n {
+  font-family: var(--mono);
+  font-size: .625rem;
+  letter-spacing: .04em;
+  opacity: .75;
+}
+.prog-step.is-done { color: var(--ink-soft); border-color: var(--line); }
+.prog-step.is-now {
+  color: var(--ink);
+  border-color: var(--line-strong);
+  font-weight: 600;
+}
+.composer {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+.composer-in {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 52px;
+  padding: 12px 18px;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t3);
+}
+.composer-in::placeholder { color: var(--ink-faint); }
+.composer-in:focus,
+.composer-in:focus-visible {
+  outline: none;
+  border-color: var(--line-strong);
+}
+.composer-send {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--btn-bg);
+  color: var(--btn-ink);
+  cursor: pointer;
+  transition: transform .15s var(--ease), opacity .2s var(--ease);
+}
+.composer-send:hover { opacity: .9; }
+.composer-send:active { transform: scale(.96); }
+.composer-send svg { width: 19px; height: 19px; }
+.result-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
 /* =========================================================
    footer
    ========================================================= */
