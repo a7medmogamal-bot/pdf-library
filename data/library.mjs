@@ -319,6 +319,19 @@ export const documents = [
     facts: ['8 مهارات'],
     updated: '2026-12-16',
   },
+  {
+    id: 'english-solutions-term1',
+    stage: 'sec2',
+    subject: 'english',
+    type: 'note',
+    unit: 'الوحدات 1-5',
+    order: 4,
+    title: 'مذكرة الحل',
+    desc: 'كل سؤال في كتاب التقييمات بإجابته — القصة والجرامر والمهارات والمفردات والترجمة ومهام الكتابة.',
+    file: 'english-solutions-term1.pdf',
+    facts: ['553 سؤالًا'],
+    updated: '2026-12-17',
+  },
   // ---------- التاريخ: مذكرة واحدة للترم كله ----------
   {
     id: 'history-term1',
