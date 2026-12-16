@@ -124,7 +124,7 @@
       s.units.forEach(function (u) {
         unitsV.push({ u: u, phrases: [u.name].concat(u.aliases || [], String(u.title || '').split(' — ')) });
         (u.lessons || []).forEach(function (l) {
-          lessonsV.push({ u: u, l: l, phrases: [l.title, l.code].concat(String(l.title || '').split(' — ')) });
+          lessonsV.push({ u: u, l: l, phrases: [l.title, l.code].concat(l.aliases || [], String(l.title || '').split(' — ')) });
         });
       });
     });
@@ -440,7 +440,7 @@
       var hit = data.documents.filter(function (d) { return d.pages === p.num; });
       if (hit.length) return { text: 'المذكرة اللي فيها ' + pagesLabel(p.num) + ': ' + hit.map(function (d) { return d.title; }).join('، ') + '.', doc: hit[0] };
     }
-    if (p.want.big) {
+    if (p.want.big && !/اكتر|أكتر|اكثر|أكثر/.test(norm(p.raw))) {
       var sorted = data.documents.slice().sort(function (a, b) { return b.pages - a.pages; });
       var big = /اصغر|اقصر|smallest/.test(norm(p.raw)) ? sorted[sorted.length - 1] : sorted[0];
       return { text: (big === sorted[0] ? 'أكبر مذكرة' : 'أصغر مذكرة') + ': ' + big.title + ' — ' + pagesLabel(big.pages) + '.', doc: big };
@@ -542,7 +542,7 @@
         sc += head * 0.5;
         if (/^(المحتوى|داخل المذكرة|content)/i.test(pg.t)) sc *= 0.45;
         sc *= bonus;
-        if (!best || sc > best.score) best = { doc: doc, p: pg.p, text: pg.t, score: sc, hit: hit, terms: terms.length };
+        if (!best || sc > best.score) best = { doc: doc, p: pg.p, h: pg.h || '', text: pg.t, score: sc, hit: hit, terms: terms.length };
       });
     });
     if (!best) return null;
@@ -550,8 +550,9 @@
   }
   function citeLine(hit) {
     var d = hit.doc;
-    var url = d.fileUrl + '#page=' + (hit.p + 1);
-    return { text: d.title + ' — صفحة ' + hit.p, url: url, doc: docById[d.id] };
+    var url = d.fileUrl ? d.fileUrl + '#page=' + (hit.p + 1) : null;
+    var label = d.title + (hit.h ? ' — ' + hit.h : ' — صفحة ' + hit.p);
+    return { text: label, url: url, doc: docById[d.id] };
   }
 
   // ---------- القرار ----------
@@ -637,6 +638,7 @@
   function sourceRow(hit) {
     var c = citeLine(hit);
     var row = el('div', 'result-next');
+    if (!c.url) return;
     var a = el('a', 'btn btn-ghost btn-sm', 'افتح الصفحة ' + hit.p);
     a.href = c.url;
     a.target = '_blank';
@@ -914,7 +916,8 @@
   }
   function showHit(hit, text) {
     var body = snippet(hit.text, hit.termsList, 300);
-    return say('لقيتها في «' + hit.doc.title + '» — صفحة ' + hit.p + ':\n' + body).then(function () {
+    var where = hit.h ? ' — ' + hit.h : ' — صفحة ' + hit.p;
+    return say('لقيتها في «' + hit.doc.title + '»' + where + ':\n' + body).then(function () {
       sourceRow(hit);
     });
   }

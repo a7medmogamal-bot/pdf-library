@@ -12,6 +12,7 @@ import { documents } from './data/library.mjs';
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const PDF_DIR = path.join(ROOT, 'content', 'pdf');
 const OUT = path.join(ROOT, 'public', 'assets', 'index.json');
+const TEXT_DIR = path.join(ROOT, 'content', 'text');   // sidecar لكل مذكرة
 const BASE = (process.env.BASE || '').replace(/\/+$/, '');
 
 const AR_DIAC = /[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g;
@@ -97,9 +98,52 @@ function dropRunningLines(pages) {
 const out = { built: new Date().toISOString().slice(0, 10), docs: [], pages: {} };
 let totalChars = 0;
 
+// جودة نص الاستخراج: لو الصفحة مليانة حروف سايبة أو آثار خط، المذكرة دي
+// متتفهرشش — الإجابة من نص مغلوط أسوأ من مفيش إجابة.
+function garbleRate(text) {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (!words.length) return 0;
+  let bad = 0;
+  for (const w of words) {
+    if (/^[A-Za-z]$/.test(w)) bad += 1;                    // حروف لاتينية سايبة
+    else if (/الرت|^أل.|^األ|^يف$/.test(w)) bad += 1;       // آثار الخط المعروفة
+  }
+  return bad / words.length;
+}
+
 for (const doc of documents) {
   const pdf = path.join(PDF_DIR, doc.file || doc.id + '.pdf');
   if (!fs.existsSync(pdf)) continue;
+  const sidecar = path.join(TEXT_DIR, doc.id + '.json');
+  if (fs.existsSync(sidecar)) {
+    try {
+      const j = JSON.parse(fs.readFileSync(sidecar, 'utf8'));
+      let pages;
+      if (Array.isArray(j.sections)) {
+        pages = j.sections.map((sec, i) => {
+          const sent = (sec.sentences || []).join(' ');
+          const words = (sec.words || []).map((w) =>
+            [w.word, w.pos ? '(' + w.pos + ')' : '', w.ar ? '— ' + w.ar : ''].filter(Boolean).join(' ')).join(' · ');
+          const t = (sent + ' ' + words).trim().slice(0, 1400);
+          return { p: i + 1, h: sec.heading || '', sid: sec.id || '', t };
+        }).filter((pg) => pg.t);
+      } else {
+        pages = (j.pages || []).map((pg) => ({
+          p: pg.p, h: pg.heading || '', t: (pg.sentences || []).join(' ').slice(0, 1400),
+        })).filter((pg) => pg.t);
+      }
+      if (pages.length) {
+        out.docs.push({
+          id: doc.id, title: doc.title, subject: doc.subject,
+          unit: doc.unit || '', pages: pages.length, source: 'sidecar',
+          url: BASE + '/doc/' + doc.id + '/', fileUrl: BASE + '/files/' + (doc.file || doc.id + '.pdf'),
+        });
+        out.pages[doc.id] = pages;
+        console.log('  ✔ sidecar', doc.id, pages.length, 'صفحة');
+        continue;
+      }
+    } catch (e) { console.warn('  ! sidecar مكسور', doc.id, e.message); }
+  }
   let raw;
   try { raw = pageTexts(pdf); } catch (e) { console.warn('  ! فشل استخراج', doc.id, e.message); continue; }
   const drop = dropRunningLines(raw);
@@ -119,13 +163,43 @@ for (const doc of documents) {
     totalChars += body.length;
     pages.push({ p: i, t: body });  // p = رقم صفحة الـ PDF (1-based من غير الغلاف)
   });
+  const allText = pages.map((pg) => pg.t).join(' ');
+  const g = garbleRate(allText);
+  if (g > 0.02) {
+    console.warn('  ⚠ ' + doc.id + ': نص الـPDF مغلوط (' + Math.round(g * 100) + '%) — مش هيتفهرس');
+    continue;
+  }
   out.docs.push({
     id: doc.id, title: doc.title, subject: doc.subject,
-    unit: doc.unit || '', pages: pages.length,
+    unit: doc.unit || '', pages: pages.length, source: 'pdf',
     url: BASE + '/doc/' + doc.id + '/', fileUrl: BASE + '/files/' + (doc.file || doc.id + '.pdf'),
   });
   out.pages[doc.id] = pages;
   console.log('  ✔', doc.id, pages.length, 'صفحة');
+}
+
+// sidecars لمذكرات لسه مش في المكتبة (زي المفردات) — تتفهرس للنص بس
+if (fs.existsSync(TEXT_DIR)) {
+  for (const f of fs.readdirSync(TEXT_DIR)) {
+    if (!f.endsWith('.json')) continue;
+    const id = f.replace(/\.json$/, '');
+    if (out.pages[id]) continue;
+    if (documents.some((d) => d.id === id)) continue;
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(TEXT_DIR, f), 'utf8'));
+      const pages = (j.sections || []).map((sec, i) => {
+        const sent = (sec.sentences || []).join(' ');
+        const words = (sec.words || []).map((w) =>
+          [w.word, w.pos ? '(' + w.pos + ')' : '', w.ar ? '— ' + w.ar : ''].filter(Boolean).join(' ')).join(' · ');
+        return { p: i + 1, h: sec.heading || '', sid: sec.id || '', t: (sent + ' ' + words).trim().slice(0, 1400) };
+      }).filter((pg) => pg.t);
+      if (!pages.length) continue;
+      out.docs.push({ id, title: j.title || id, subject: 'english', unit: '', pages: pages.length,
+        source: 'sidecar', url: null, fileUrl: null });
+      out.pages[id] = pages;
+      console.log('  ✔ sidecar (من غير ملف منشور)', id, pages.length, 'قسم');
+    } catch (e) { console.warn('  ! sidecar مكسور', id, e.message); }
+  }
 }
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });

@@ -102,7 +102,7 @@ export const units = [
     doc: 'english-term1',
     titleAr: 'الخبرات',
     lessons: [
-      { code: '2-1', title: 'Screen Time and Young People' },
+      { code: '2-1', title: 'Leisure Time', aliases: ['Screen Time and Young People'] },
       { code: '2-2', title: 'Creative Arts as Leisure Activities' },
       { code: '2-3', title: 'Sport and Physical Activity as Leisure' },
       { code: '2-4', title: 'Not Exactly a Relaxing Day' },
