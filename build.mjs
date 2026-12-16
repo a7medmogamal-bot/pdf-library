@@ -182,6 +182,13 @@ write('robots.txt', `User-agent: *\nAllow: /\n`);
 // سجّل الأعداد عشان البناء على الهوست يبقى مستقل عن poppler
 fs.writeFileSync(META_FILE, JSON.stringify(metaCache, null, 2) + '\n');
 
+// ---------- فهرس نص المذكرات (للمساعد) ----------
+try {
+  execFileSync(process.execPath, [path.join(ROOT, 'build-index.mjs')], { stdio: 'inherit' });
+} catch (e) {
+  console.warn('  ! فهرس النص ما اتبناش:', e.message);
+}
+
 // ---------- بادئة المسار (GitHub Pages project site) ----------
 // الموقع بيتبني بمسارات من الجذر (/assets، /doc ...). لو هيتنشر تحت مسار
 // زي https://user.github.io/repo/ لازم البادئة دي تتضاف. BASE=/repo node build.mjs
