@@ -102,7 +102,7 @@ export const units = [
     doc: 'english-term1',
     titleAr: 'وقت الفراغ',
     lessons: [
-      { code: '2-1', title: 'Leisure Time', aliases: ['Screen Time and Young People'] },
+      { code: '2-1', title: 'Screen Time and Young People' },
       { code: '2-2', title: 'Creative Arts as Leisure Activities' },
       { code: '2-3', title: 'Sport and Physical Activity as Leisure' },
       { code: '2-4', title: 'Not Exactly a Relaxing Day' },
@@ -330,6 +330,19 @@ export const documents = [
     desc: 'كل سؤال في كتاب التقييمات بإجابته — القصة والجرامر والمهارات والمفردات والترجمة ومهام الكتابة.',
     file: 'english-solutions-term1.pdf',
     facts: ['553 سؤالًا'],
+    updated: '2026-12-17',
+  },
+  {
+    id: 'english-vocabulary-term1',
+    stage: 'sec2',
+    subject: 'english',
+    type: 'note',
+    unit: 'الوحدات 1-5',
+    order: 5,
+    title: 'مذكرة المفردات',
+    desc: 'كلمات كل درس من جيم والعمالقة، وقائمة كلمات لكل وحدة، وكلمات قصة المعاصر في آخر المذكرة.',
+    file: 'english-vocabulary-term1.pdf',
+    facts: ['20 درسًا', '1595 كلمة'],
     updated: '2026-12-17',
   },
   // ---------- التاريخ: مذكرة واحدة للترم كله ----------
