@@ -202,6 +202,29 @@ if (fs.existsSync(TEXT_DIR)) {
   }
 }
 
+// ---------- مسرد الكلمات: كلمة إنجليزي → معناها والقسم بتاعها ----------
+const gloss = {};
+if (fs.existsSync(TEXT_DIR)) {
+  for (const f of fs.readdirSync(TEXT_DIR)) {
+    if (!f.endsWith('.json')) continue;
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(TEXT_DIR, f), 'utf8'));
+      (j.sections || []).forEach((sec) => {
+        (sec.words || []).forEach((w) => {
+          const k = String(w.word || '').toLowerCase().trim();
+          if (!k) return;
+          (gloss[k] = gloss[k] || []).push({
+            ar: w.ar || '', pos: w.pos || '', src: w.src || '',
+            heading: sec.heading || '', doc: j.title || '',
+          });
+        });
+      });
+    } catch (e) { /* sidecar مكسور — اتسجل فوق */ }
+  }
+}
+fs.writeFileSync(path.join(ROOT, 'public', 'assets', 'glossary.json'), JSON.stringify(gloss));
+console.log('مسرد:', Object.keys(gloss).length, 'كلمة');
+
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(out));
 console.log('فهرس:', Object.keys(out.pages).length, 'ملف ·', Math.round(totalChars / 1024), 'KB نص ·',

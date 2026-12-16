@@ -561,6 +561,52 @@
   }
 
   // ---------- فهرس نص المذكرات ----------
+  var GLOSS = null, GLOSS_P = null;
+  function loadGloss() {
+    if (!GLOSS_P) {
+      GLOSS_P = fetch('/assets/glossary.json')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
+        .then(function (j) { GLOSS = j; return j; });
+    }
+    return GLOSS_P;
+  }
+  function latinWord(raw) {
+    var m = String(raw).match(/[A-Za-z][A-Za-z'-]{2,}/);
+    return m ? m[0].toLowerCase() : null;
+  }
+  function glossKeys(w) {
+    var keys = [w];
+    if (/ies$/.test(w)) keys.push(w.replace(/ies$/, 'y'));
+    if (/es$/.test(w)) keys.push(w.replace(/es$/, ''));
+    if (/s$/.test(w)) keys.push(w.replace(/s$/, ''));
+    if (/ing$/.test(w)) { keys.push(w.replace(/ing$/, '')); keys.push(w.replace(/ing$/, 'e')); }
+    if (/ed$/.test(w)) { keys.push(w.replace(/ed$/, '')); keys.push(w.replace(/ed$/, 'e')); }
+    return keys;
+  }
+  function answerWordMeaning(text) {
+    var seq = String(text).match(/[A-Za-z][A-Za-z' -]{2,40}/);
+    var phrase = seq ? seq[0].trim().toLowerCase().replace(/\s+/g, ' ') : null;
+    var w = phrase || latinWord(text);
+    if (!w) return null;
+    return loadGloss().then(function (g) {
+      if (!g) return null;
+      var keys = [];
+      if (phrase && phrase.indexOf(' ') !== -1) keys.push(phrase);
+      keys = keys.concat(glossKeys(w));
+      for (var i = 0; i < keys.length; i++) {
+        if (g[keys[i]]) {
+          var e = g[keys[i]][0];
+          addUser(text);
+          return say('«' + keys[i] + '»' + (e.pos ? ' (' + e.pos + ')' : '') + ' — ' + (e.ar || 'مفيش معنى مسجل') + '.\n' +
+            'من ' + (e.doc || 'مذكرة المفردات') + (e.heading ? ' — ' + e.heading : '') + '.');
+        }
+      }
+      addUser(text);
+      return say('الكلمة «' + w + '» مش في مذكرات المكتبة. اللي عندي كلمات الدروس في مذكرة المفردات.');
+    });
+  }
+
   var IDX = null, IDX_P = null, DF = null;
   function loadIndex() {
     if (!IDX_P) {
@@ -614,6 +660,18 @@
     if (!scored.length) return '';
     var picked = [scored[0]];
     if (scored[1] && scored[1].sc > scored[0].sc * 0.6 && scored[0].s.length < 180) picked.push(scored[1]);
+    // شيل الجمل اللي بتقول نفس الكلام
+    var kept = [];
+    picked.forEach(function (x) {
+      var xt = toks(x.s);
+      var dup = kept.some(function (y) {
+        var yt = toks(y.s);
+        var common = xt.filter(function (w) { return yt.indexOf(w) !== -1; }).length;
+        return common >= Math.min(xt.length, yt.length) * 0.6;
+      });
+      if (!dup) kept.push(x);
+    });
+    picked = kept;
     picked.sort(function (a, b) { return a.i - b.i; });
     var out = picked.map(function (x) { return x.s; }).join(' ');
     if (out.length > (max || 300)) out = out.slice(0, max || 300).replace(/\s+\S*$/, '') + '…';
@@ -1132,6 +1190,15 @@
         ' بس. اكتب اسم مادة من دول أو اسم مذكرة، وأنا أوصلك.');
     }
     var meaning = /(معني|معنى|يعني|معناها|تعريف|meaning)/.test(norm(text));
+    if (meaning) {
+      if (/[A-Za-z]{3,}/.test(text)) {
+        var wp = answerWordMeaning(text);
+        if (wp) return wp;
+      } else {
+        addUser(text);
+        return say('عايز أعرف معنى أنهي كلمة بالظبط؟ اكتب الكلمة الإنجليزية وأنا أدور عليها في مذكرة المفردات.');
+      }
+    }
     var exact = exactDoc(p);
     if (exact && !p.unit && !p.lesson) {
       var fx = p.want.count ? factFor(exact, p.qt) : null;
