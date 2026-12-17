@@ -95,6 +95,9 @@ function dropRunningLines(pages) {
   return new Set([...count.entries()].filter(([, n]) => n >= cut).map(([l]) => l));
 }
 
+const PAGE_GARBLE_MAX = 0.03;   // صفحة أكتر من كده مغلوطة متتفهرسش
+const DOC_MIN_CLEAN = 0.5;      // ولازم نص صفحات المذكرة تعدّي على الأقل
+
 const out = { built: new Date().toISOString().slice(0, 10), docs: [], pages: {} };
 let totalChars = 0;
 
@@ -163,11 +166,19 @@ for (const doc of documents) {
     totalChars += body.length;
     pages.push({ p: i, t: body });  // p = رقم صفحة الـ PDF (1-based من غير الغلاف)
   });
-  const allText = pages.map((pg) => pg.t).join(' ');
-  const g = garbleRate(allText);
-  if (g > 0.02) {
-    console.warn('  ⚠ ' + doc.id + ': نص الـPDF مغلوط (' + Math.round(g * 100) + '%) — مش هيتفهرس');
+  // العتبة على مستوى الصفحة: صفحة مغلوطة تتشال لوحدها، والباقي يتفهرس.
+  // (قبل كده صفحة وحشة كانت بتمنع مذكرة 235 صفحة كلها من الفهرس.)
+  const good = pages.filter((pg) => garbleRate(pg.t) <= PAGE_GARBLE_MAX);
+  const gAll = garbleRate(pages.map((pg) => pg.t).join(' '));
+  if (good.length < Math.ceil(pages.length * DOC_MIN_CLEAN)) {
+    console.warn('  ⚠ ' + doc.id + ': نص الـPDF مغلوط (' + Math.round(gAll * 100) + '%)، ' +
+      good.length + '/' + pages.length + ' صفحة عدّت — مش هيتفهرس');
     continue;
+  }
+  if (good.length < pages.length) {
+    console.log('  · ' + doc.id + ': ' + (pages.length - good.length) + ' صفحة مغلوطة اتشالت، ' + good.length + ' فضلت');
+    pages.length = 0;
+    good.forEach((pg) => pages.push(pg));
   }
   out.docs.push({
     id: doc.id, title: doc.title, subject: doc.subject,
