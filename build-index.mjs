@@ -95,10 +95,41 @@ function dropRunningLines(pages) {
   return new Set([...count.entries()].filter(([, n]) => n >= cut).map(([l]) => l));
 }
 
+// ---------- سؤال وجواب ----------
+// بنستخرج بلوكات السؤال من نص الصفحة المرتّب (مش من الفهرس المسطّح)،
+// عشان الطالب يسأل عن سؤال بعينه ويوصله هو وإجابته.
+const QA_OUT = path.join(ROOT, 'public', 'assets', 'qa.json');
+function qaBlocks(rawPages) {
+  const out = [];
+  rawPages.forEach((t, pi) => {
+    if (/داخل المذكرة|قبل ما تبدأ/.test(String(t).slice(0, 400))) return;  // صفحات الفهرس
+    let cur = null, mode = null;
+    const flush = () => { if (cur && cur.q) out.push(cur); cur = null; mode = null; };
+    String(t).split('\n').forEach((line) => {
+      const s = line.replace(/\s+$/, '');
+      if (/bogamal\./i.test(s)) return;
+      const m = s.match(/^\s{0,6}(\d{1,3})\s{2,}(.+)$/);
+      const latin = m && /^[A-Za-z]/.test(m[2].trim());
+      if (m && latin && (mode === 'a' || !cur)) {
+        flush();
+        cur = { n: Number(m[1]), p: pi + 1, q: m[2].trim(), a: '' };
+        mode = 'q';
+        return;
+      }
+      if (!cur) return;
+      if (/^\s*(اإلجابة|الإجابة)\s*$/.test(s)) { mode = 'a'; return; }
+      if (mode === 'q') { if (s.trim()) cur.q += ' ' + s.trim(); }
+      else if (mode === 'a' && cur.a.length < 520 && s.trim()) { cur.a += (cur.a ? ' ' : '') + s.trim(); }
+    });
+    flush();
+  });
+  return out.map((b) => ({ n: b.n, p: b.p, q: b.q.slice(0, 260), a: b.a.slice(0, 520) }));
+}
+
 const PAGE_GARBLE_MAX = 0.03;   // صفحة أكتر من كده مغلوطة متتفهرسش
 const DOC_MIN_CLEAN = 0.5;      // ولازم نص صفحات المذكرة تعدّي على الأقل
 
-const out = { built: new Date().toISOString().slice(0, 10), docs: [], pages: {} };
+const out = { built: new Date().toISOString().slice(0, 10), docs: [], pages: {}, qa: {} };
 let totalChars = 0;
 
 // جودة نص الاستخراج: لو الصفحة مليانة حروف سايبة أو آثار خط، المذكرة دي
@@ -180,6 +211,10 @@ for (const doc of documents) {
     pages.length = 0;
     good.forEach((pg) => pages.push(pg));
   }
+  const kept = {};
+  pages.forEach((pg) => { kept[pg.p] = true; });
+  const blocks = qaBlocks(raw.filter((_, i) => kept[i] || kept[i] === undefined)).filter((b) => kept[b.p - 1]);
+  if (blocks.length) { out.qa[doc.id] = blocks; }
   out.docs.push({
     id: doc.id, title: doc.title, subject: doc.subject,
     unit: doc.unit || '', pages: pages.length, source: 'pdf',
@@ -238,5 +273,9 @@ console.log('مسرد:', Object.keys(gloss).length, 'كلمة');
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(out));
+const qaDocs = out.qa || {};
+const qaCount = Object.keys(qaDocs).reduce((n, id) => n + qaDocs[id].length, 0);
+fs.writeFileSync(QA_OUT, JSON.stringify({ built: out.built, docs: qaDocs }));
+console.log('سؤال وجواب: ' + qaCount + ' سؤال في ' + Object.keys(qaDocs).length + ' مذكرة');
 console.log('فهرس:', Object.keys(out.pages).length, 'ملف ·', Math.round(totalChars / 1024), 'KB نص ·',
   Math.round(fs.statSync(OUT).size / 1024), 'KB JSON');
