@@ -1431,6 +1431,21 @@
         var wp = answerWordMeaning(text);
         if (wp) return wp;
       } else {
+        // سؤال معنى بكلمة عربية: ندور على العبارة في نص المذكرات الأول
+        var mt = p.qt.filter(function (t) { return t.length > 2 && STOP.indexOf(t) === -1; });
+        if (mt.length) {
+          addUser(text);
+          return loadIndex().then(function (idx) {
+            if (!idx) return say('عايز أعرف معنى أنهي كلمة بالظبط؟ اكتب الكلمة الإنجليزية وأنا أدور عليها في مذكرة المفردات.');
+            var rareM = rarestTerm(mt);
+            var hitM = (!rareM.term || rareM.missing) ? null : searchIndex(p.qt, [], rareM.term);
+            if (hitM && hitM.hit === hitM.terms) {
+              hitM.termsList = p.qt;
+              return showHit(hitM, text);
+            }
+            return say('عايز أعرف معنى أنهي كلمة بالظبط؟ اكتب الكلمة الإنجليزية وأنا أدور عليها في مذكرة المفردات.');
+          });
+        }
         addUser(text);
         return say('عايز أعرف معنى أنهي كلمة بالظبط؟ اكتب الكلمة الإنجليزية وأنا أدور عليها في مذكرة المفردات.');
       }
