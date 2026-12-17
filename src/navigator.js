@@ -536,6 +536,11 @@
     };
   }
 
+  function isTopicAsk(raw) {
+    var n = norm(raw);
+    return /(فين|وين)/.test(n) && /(موضوع|بيتكلم|بتتكلم|الكلام|كلام|معلومه|معلومات)/.test(n);
+  }
+
   function answerContent(p) {
     if (p.unit && /(اسمها|اسمه|اسم |اسم ايه|بتتكلم عن ايه|عن ايه)/.test(norm(p.raw))) {
       return { text: subjectById[p.unit.subject].name + ' · ' + unitLine(p.unit) + '.', doc: docById[p.unit.doc] };
@@ -551,7 +556,7 @@
         doc: d,
       };
     }
-    if (subject && subject.booklet) {
+    if (subject && subject.booklet && !isTopicAsk(p.raw)) {
       var b = subject.booklet;
       return {
         text: b.title + ' — ' + pagesLabel(b.pages) + ' · ' + b.size + ':\n' +
@@ -760,7 +765,16 @@
     for (var i = 0; i < nt.length; i++) if (tokSim(term, nt[i]) >= 0.8) return true;
     return false;
   }
-  function refuseTopic(text) {
+  function refuseTopic(text, p, missing) {
+    // لو المادة معروفة والجزء اللي بيسأل عنه مش موجود: نقول ده بالظبط،
+    // وبعدين نقول المادة بتغطي إيه — مش نرمي كارت ولا نخمّن.
+    if (p && p.subjectId && missing) {
+      var subj = subjectById[p.subjectId];
+      var docs = (docsBySubject[p.subjectId] || []).map(function (d) { return d.title; }).join('، ');
+      return say('مفيش في مذكرات ' + subj.name + ' حاجة عن «' + missing + '».\n' +
+        'اللي عندي في ' + subj.name + ': ' + docs + '.\n' +
+        'لو تقصد حاجة تانية، اكتب كلمة من نصها وأنا أدور عليها.');
+    }
     return say('مفيش عندي حاجة عن «' + text + '». المكتبة بتغطي ' +
       subjects.map(function (s) { return s.name + ' (' + s.count + ' ملف)'; }).join('، ') + '.');
   }
@@ -851,11 +865,13 @@
         var sc = 0, hit = 0, head = 0;
         terms.forEach(function (q) {
           var local = 0;
+          // كلمة قصيرة (٣ حروف أو أقل) لازم تطابق بالظبط: «طب» مش «طبقة».
+          var need = q.length <= 3 ? 1 : 0.7;
           nt.forEach(function (w) {
             var s = tokSim(q, w);
             if (s > local) local = s;
           });
-          if (local >= 0.7) { hit += 1; sc += idf(q) * local; }
+          if (local >= need) { hit += 1; sc += idf(q) * local; }
         });
         if (!hit) return;
         if (hit === terms.length) sc += 4;
@@ -915,6 +931,9 @@
   function decide(p) {
     var asksMeaning = /(معني|معنى|يعني|معناها|تعريف|يعني ايه|meaning)/.test(norm(p.raw));
     if (asksMeaning) return null;
+    // «فين موضوع X»: الاسم اللي جوّه عنوان مذكرة (زي «الذكاء الاصطناعي»)
+    // ميعملش المذكرة هي الإجابة؛ السؤال عن حاجة جوه المذكرة.
+    if (isTopicAsk(p.raw) && p.doc && !p.unit) p.doc = null;
     // «سؤال 12» أو «السؤال التالت»: نجيبه هو وإجابته
     var qn = questionNumber(p);
     if (qn != null && QA) {
@@ -972,7 +991,9 @@
     if (oor) return oor;
     var n = answerCount(p);
     if (n) return n;
-    var cands = partialDocs(p.qt);
+    // «فين موضوع X» مش سؤال عن مذكرة: لو رجّعنا كارت هنا، الطالب بيسأل عن
+    // حاجة جوه المذكرة وبياخد غلافها بدل ما نقول إنها مش موجودة.
+    var cands = isTopicAsk(p.raw) ? [] : partialDocs(p.qt);
     if (cands.length && (!cands[1] || cands[0].score >= cands[1].score * 1.5)) {
       var cd = cands[0].d;
       // «كام درس في مذكرة كذا»: المذكرة مش بتطبع عدد دروس — نقول ده بدل عدد الصفحات
@@ -1437,9 +1458,14 @@
     addUser(text);
     loadIndex().then(function (idx) { return loadQA().then(function () { return idx; }); }).then(function (idx) {
       if (!idx) { return showMiss(p, text); }
-      var terms = p.qt.filter(function (t) { return t.length > 2 && STOP.indexOf(t) === -1; });
+      // في «فين بيتكلم عن …» الكلمة القصيرة زي «طب» محتوى مش حرف جر
+      var minLen = isTopicAsk(text) ? 2 : 3;
+      var QWORDS = ['موضوع', 'بيتكلم', 'بتتكلم', 'الكلام', 'كلام', 'معلومه', 'معلومات'];
+      var terms = p.qt.filter(function (t) {
+        return t.length >= minLen && STOP.indexOf(t) === -1 && QWORDS.indexOf(t) === -1;
+      });
       var rare = rarestTerm(terms);
-      if (!terms.length || !rare.term || rare.missing) return refuseTopic(text);
+      if (!terms.length || !rare.term || rare.missing) return refuseTopic(text, p, rare.missing ? rare.term : null);
       var qn = questionNumber(p);
       if (qn != null) {
         var hits = qaByNumber(qn, prefer);
