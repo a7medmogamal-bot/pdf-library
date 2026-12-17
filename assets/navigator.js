@@ -231,11 +231,22 @@
       if (best >= 0.6) p.subjects.push({ s: x.s, score: best });
     });
     var hasUnitWord = hasWord(qt, W.unitsW);
+    // نوع سؤال (اختيار من متعدد / صواب أم خطأ) مش اسم وحدة
+    var qType = /(اختيار من متعدد|صواب و?ام خطا|اشتقاق الكلمات)/.test(norm(raw));
+    // كلمة ترتيب؟ بنستخدم جدول ORD نفسه بدل تخمين الحروف
+    var isOrdWord = function (w) {
+      var n = norm(w);
+      if (/^[0-9]+$/.test(n)) return true;
+      return ORD[n] != null || ORD['ال' + n] != null || ORD[n.replace(/^ال/, '')] != null;
+    };
     V.unitsV.forEach(function (x) {
       var best = 0;
       x.phrases.forEach(function (ph) {
-        var isOrdinalOnly = /^[0-9]+$/.test(norm(ph)) || /^ال?(اول|اولي|تاني|ثاني|تالت|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر|اخير)/.test(norm(ph));
-        if (isOrdinalOnly && !hasUnitWord) return;      // «الترم الأول» مش وحدة
+        if (qType && /^(اختيار|الاختيار)$/.test(norm(ph))) return;
+        // عبارة الوحدة اللي كل محتواها ترتيب («الوحدة الأولى» من غير «وحدة»)
+        // مش وحدة لما السؤال مالوش كلمة وحدة: «الحرب العالمية الأولى» موضوع.
+        var wt = toks(ph).filter(function (w) { return (w.length > 1 || /^[0-9]+$/.test(w)) && STOP.indexOf(w) === -1; });
+        if (!hasUnitWord && wt.length && wt.every(isOrdWord)) return;
         best = Math.max(best, phraseScore(qt, ph));
       });
       if (best >= 0.6) p.units.push({ u: x.u, score: best });
@@ -1192,6 +1203,8 @@
   }
   function ambiguousUnit(p) {
     if (p.subjectId) return false;
+    // من غير كلمة «وحدة» صريحة، الرقم الترتيبي جزء من الموضوع مش وحدة
+    if (!hasWord(p.qt, W.unitsW)) return false;
     if (p.ordUnit && p.ord != null) {
       var n = 0;
       subjects.forEach(function (s) { if ((s.units || [])[p.ord - 1] || (p.ord === -1 && (s.units || []).length)) n++; });
