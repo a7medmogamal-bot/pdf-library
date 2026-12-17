@@ -859,6 +859,25 @@
         });
         if (!hit) return;
         if (hit === terms.length) sc += 4;
+        // مكافأة تقارب: لو كلمات الموضوع جنب بعض في نفس الصفحة، دي الصفحة
+        // اللي بتتكلم عنه، مش صفحة فيها الكلمتين متفرقين.
+        if (terms.length > 1 && hit === terms.length) {
+          var pos = [];
+          terms.forEach(function (q, qi) {
+            for (var i = 0; i < nt.length; i++) {
+              if (tokSim(q, nt[i]) >= 0.8) { pos.push({ q: qi, i: i }); break; }
+            }
+          });
+          var minGap = 999;
+          for (var a = 0; a < pos.length; a++) {
+            for (var b = a + 1; b < pos.length; b++) {
+              if (pos[a].q === pos[b].q) continue;
+              minGap = Math.min(minGap, Math.abs(pos[a].i - pos[b].i));
+            }
+          }
+          if (minGap <= 8) sc += 3;
+          else if (minGap <= 20) sc += 1.5;
+        }
         terms.forEach(function (q) { if (tokSim(q, toks(pg.t.slice(0, 90))[0] || '') > 0.7) head += 1; });
         sc += head * 0.5;
         if (/^(المحتوى|داخل المذكرة|content)/i.test(pg.t)) sc *= 0.45;
