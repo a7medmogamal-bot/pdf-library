@@ -761,6 +761,8 @@
   // بلوكات السؤال/الإجابة بتتبني وقت البناء (assets/qa.json) وبتتحمّل بس لما
   // السؤال يبان سؤال. أوضح من نص الصفحة: السؤال وإجابته في بلوك واحد.
   var QA = null, QA_P = null;
+  // بنحمّله بدري: رقم السؤال لازم يتعرف قبل أي مسار تاني (درس/وحدة/عدد).
+  function warmQA() { loadQA(); }
   function loadQA() {
     if (QA) return Promise.resolve(QA);
     if (!QA_P) {
@@ -770,6 +772,37 @@
         .catch(function () { return null; });
     }
     return QA_P;
+  }
+
+  // رقم سؤال: «سؤال 12» أو «السؤال التالت»
+  // رقم سؤال: لازم الرقم ييجي جنب كلمة «سؤال» نفسها.
+  // «إجابة سؤال عن الحرب العالمية الثانية» فيها ترتيب بعيد، مش رقم سؤال.
+  function questionNumber(p) {
+    var qt = p.qt;
+    for (var i = 0; i < qt.length; i++) {
+      if (!/^(سوال|question|q)$/.test(norm(qt[i])) && !/^(سؤال|السؤال)$/.test(qt[i])) continue;
+      var nx = qt[i + 1], nx2 = qt[i + 2];
+      if (nx != null && /^[0-9]+$/.test(nx)) return Number(nx);
+      if (nx != null && (ORD[nx] != null || ORD['ال' + nx] != null)) {
+        return ORD[nx] != null ? ORD[nx] : ORD['ال' + nx];
+      }
+      if (nx != null && /^(رقم|نمره|no)$/.test(norm(nx)) && nx2 != null && /^[0-9]+$/.test(nx2)) return Number(nx2);
+    }
+    return null;
+  }
+
+  function qaByNumber(n, preferDocIds) {
+    if (!QA || !QA.docs) return [];
+    var out = [];
+    Object.keys(QA.docs).forEach(function (id) {
+      var doc = docById[id];
+      if (!doc) return;
+      QA.docs[id].forEach(function (b) {
+        if (b.n === n) out.push({ doc: doc, block: b, preferred: !!(preferDocIds && preferDocIds.indexOf(id) !== -1) });
+      });
+    });
+    out.sort(function (a, b) { return (b.preferred ? 1 : 0) - (a.preferred ? 1 : 0) || a.block.p - b.block.p; });
+    return out;
   }
 
   function searchQA(terms, preferDocIds) {
@@ -855,6 +888,36 @@
   function decide(p) {
     var asksMeaning = /(معني|معنى|يعني|معناها|تعريف|يعني ايه|meaning)/.test(norm(p.raw));
     if (asksMeaning) return null;
+    // «سؤال 12» أو «السؤال التالت»: نجيبه هو وإجابته
+    var qn = questionNumber(p);
+    if (qn != null && QA) {
+      var prefer0 = [];
+      if (p.subjectId) (docsBySubject[p.subjectId] || []).forEach(function (d) { prefer0.push(d.id); });
+      if (p.doc) prefer0.push(p.doc.id);
+      var hits0 = qaByNumber(qn, prefer0);
+      if (p.doc && !hits0.some(function (x) { return x.doc.id === p.doc.id; })) {
+        var hasQA = QA.docs && QA.docs[p.doc.id];
+        return {
+          text: 'مفيش سؤال رقم ' + qn + ' في «' + p.doc.title + '».' +
+            (hasQA ? '' : ' المذكرة اللي فيها أسئلة بإجاباتها هي مذكرة الحل — جرّب «سؤال ' + qn + ' في مذكرة الحل».'),
+          doc: p.doc,
+        };
+      }
+      if (p.doc) hits0 = hits0.filter(function (x) { return x.doc.id === p.doc.id; });
+      if (hits0.length) {
+        var b0 = hits0[0].block;
+        var extra = hits0.length > 1
+          ? '\n\nوفيه ' + (hits0.length - 1) + ' سؤال تاني بنفس الرقم في صفحات ' +
+            hits0.slice(1, 4).map(function (x) { return x.block.p; }).join('، ') + '.'
+          : '';
+        return {
+          text: 'سؤال ' + qn + ' في «' + hits0[0].doc.title + '» — صفحة ' + b0.p + ':\n' + b0.q +
+            (b0.a ? '\n\nالإجابة: ' + b0.a : '') + extra,
+          doc: hits0[0].doc,
+        };
+      }
+      return { text: 'مفيش سؤال رقم ' + qn + ' في المذكرات اللي عندي. اكتب كلمة من نص السؤال وأنا أدور عليها.' };
+    }
     var storyish = /(قصة|قصه|الرواية|روايه|story|novel|the lost world)/.test(norm(p.raw));
     if (!storyish && !p.unit && !p.lesson && !p.doc && hasWord(p.qt, ['فصل', 'فصول', 'chapter'])) {
       return { text: 'المكتبة مقسّمة وحدات ودروس مش فصول. المواد: ' +
@@ -1318,7 +1381,7 @@
       }
     }
     var exact = exactDoc(p);
-    if (exact && !p.unit && !p.lesson) {
+    if (exact && !p.unit && !p.lesson && questionNumber(p) == null) {
       var fx = p.want.count ? factFor(exact, p.qt) : null;
       return showAnswer({ text: exact.title + (fx ? ' — ' + fx : ' — ' + pagesLabel(exact.pages) + ' · ' + exact.size) + '.', doc: exact }, text);
     }
@@ -1336,6 +1399,23 @@
       var terms = p.qt.filter(function (t) { return t.length > 2 && STOP.indexOf(t) === -1; });
       var rare = rarestTerm(terms);
       if (!terms.length || !rare.term || rare.missing) return refuseTopic(text);
+      var qn = questionNumber(p);
+      if (qn != null) {
+        var hits = qaByNumber(qn, prefer);
+        if (hits.length === 1) return showQA(hits[0], text);
+        if (hits.length > 1) {
+          addUser(text);
+          var first = hits[0];
+          return say('سؤال ' + qn + ' متكرر في «' + first.doc.title + '» — أولهم صفحة ' + first.block.p + ':\n' +
+            first.block.q + (first.block.a ? '\n\nالإجابة: ' + first.block.a : '') +
+            '\n\nوفيه ' + (hits.length - 1) + ' كمان بنفس الرقم، في صفحة ' +
+            hits.slice(1, 4).map(function (x) { return x.block.p; }).join('، ') + '.').then(function () {
+            linkRow(first.doc);
+          });
+        }
+        addUser(text);
+        return say('مفيش سؤال رقم ' + qn + ' في المذكرات اللي عندي. جرّب كلمة من نص السؤال وأنا أدور عليها.');
+      }
       var hit = searchIndex(p.qt, prefer, rare.term);
       if (hit) hit.termsList = p.qt;
       if (!hit) return refuseTopic(text);
@@ -1351,6 +1431,8 @@
       return showMiss(p, text);
     });
   }
+
+  warmQA();
 
   if (form) {
     form.addEventListener('submit', function (e) {
