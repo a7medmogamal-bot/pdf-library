@@ -593,6 +593,18 @@ export function render404(ctx) {
 // ============================================================
 //  المساعد
 // ============================================================
+// كتالوج المساعد بس: وحدات الإنجليزي بتتحوّل لقوائم الكلمات في مذكرة المفردات،
+// والمذكرة القديمة (122 صفحة) مش بتتعدّد جوه كتالوج المساعد لأن نصها مش في الفهرس.
+// صفحة المذكرة دي صفحة مطبوعة جوّاها (كلمات الوحدة كلها).
+const ASSISTANT_UNIT_DOC = {
+  e1: { doc: 'english-vocabulary-term1', page: 13 },
+  e2: { doc: 'english-vocabulary-term1', page: 29 },
+  e3: { doc: 'english-vocabulary-term1', page: 45 },
+  e4: { doc: 'english-vocabulary-term1', page: 60 },
+  e5: { doc: 'english-vocabulary-term1', page: 73 },
+};
+const ASSISTANT_HIDDEN_DOCS = ['english-term1'];
+
 export function renderAssistant(ctx) {
   const { site, subjects, documents } = ctx;
   const subjById = {};
@@ -606,17 +618,33 @@ export function renderAssistant(ctx) {
       hint: s.hint || '',
       aliases: s.aliases || [],
       count: s.count,
-      units: (s.units || []).map((u) => ({
-        id: u.id,
-        name: u.name,
-        title: u.title,
-        doc: u.doc,
-        questions: u.questions || null,
-        aliases: u.aliases || [],
-        lessons: u.lessons || [],
-      })),
+      units: (s.units || []).map((u) => {
+        const ov = ASSISTANT_UNIT_DOC[u.id];
+        return {
+          id: u.id,
+          name: u.name,
+          title: u.title,
+          doc: ov ? ov.doc : u.doc,
+          page: ov ? ov.page : null,
+          questions: u.questions || null,
+          aliases: u.aliases || [],
+          lessons: u.lessons || [],
+        };
+      }),
     })),
-    documents: documents.map((d) => ({
+    cardOnly: documents.filter((d) => ASSISTANT_HIDDEN_DOCS.indexOf(d.id) !== -1).map((d) => ({
+      id: d.id,
+      title: d.title,
+      desc: d.desc,
+      pages: d.pages,
+      size: d.size,
+      typeName: d.typeName,
+      updated: d.updated || '',
+      facts: d.facts || [],
+      url: d.url,
+      fileUrl: d.fileUrl,
+    })),
+    documents: documents.filter((d) => ASSISTANT_HIDDEN_DOCS.indexOf(d.id) === -1).map((d) => ({
       id: d.id,
       title: d.title,
       desc: d.desc,

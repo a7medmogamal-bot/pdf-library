@@ -351,6 +351,45 @@
   function subjectOfDoc(d) { return subjectById[d.subject] || { name: '' }; }
 
   // ---------- الإجابات ----------
+  function unitPlace(u) {
+    var d = docById[u.doc];
+    if (!d) return '';
+    return d.title + ' (' + pagesLabel(d.pages) + ')' + (u.page ? ' — صفحة ' + u.page : '');
+  }
+
+  // مذكرة موجودة في المكتبة ككارت بس، ونصها مش في فهرس المساعد.
+  // بنسميها لو الطالب طلبها بالاسم، وبنقول رقم صفحاتها المطبوع، من غير ما ندّعي إننا بنقتبس منها.
+  function cardOnlyMatch(raw) {
+    var n = norm(raw);
+    var hit = null;
+    (data.cardOnly || []).forEach(function (d) {
+      if (hit) return;
+      var keys = ['انجليزي القديم', 'الانجليزي القديمه', 'المذكره القديمه', 'المهارات والقواعد والمفردات', 'الانجليزي الكامله'];
+      for (var i = 0; i < keys.length; i++) {
+        if (n.indexOf(keys[i]) !== -1) { hit = d; return; }
+      }
+      if (n.indexOf(norm(d.title)) !== -1) hit = d;
+    });
+    return hit;
+  }
+
+  function answerCardOnly(p) {
+    var d = cardOnlyMatch(p.raw);
+    if (!d) return null;
+    var size = d.size ? ' · ' + d.size : '';
+    if (p.want.count && p.want.questions) {
+      return { text: d.title + ' — ' + pagesLabel(d.pages) + size + '.\nالمذكرة مش بتطبع عدد أسئلة.', doc: d };
+    }
+    if (p.want.count || p.want.pages) {
+      return { text: d.title + ' — ' + pagesLabel(d.pages) + size + '.', doc: d };
+    }
+    return {
+      text: d.title + ' — ' + pagesLabel(d.pages) + size + '.\n' +
+        'لسه موجودة في المكتبة ككارت في صفحة الإنجليزي، ونصها مش داخل فهرس المساعد، فمش هقتبس منها. افتحها من الزرار اللي تحت.',
+      doc: d,
+    };
+  }
+
   function answerCompare(p) {
     if (p.lessons.length >= 2) {
       var l1 = p.lessons[0], l2 = p.lessons[1];
@@ -400,7 +439,7 @@
     var idx = (u.lessons || []).findIndex(function (l) { return l.code === p.lesson.code; }) + 1;
     return {
       text: s.name + ' · ' + u.name + ' — الدرس ' + (idx || '') + ': ' + p.lesson.title + '.\n' +
-        'موجود في ' + d.title + ' (' + pagesLabel(d.pages) + ').',
+        'موجود في ' + d.title + ' (' + pagesLabel(d.pages) + ')' + (u.page ? ' — صفحة ' + u.page : '') + '.',
       doc: d,
       lesson: p.lesson,
     };
@@ -423,7 +462,7 @@
     var unit = p.unit;
     var doc = unit ? docById[unit.doc] : (p.doc || (subject && subject.booklet));
     if (p.want.pages) {
-      if (unit) return { text: subject.name + ' · ' + unitLine(unit) + ' — ' + pagesLabel(doc.pages) + '.', doc: doc };
+      if (unit) return { text: subject.name + ' · ' + unitLine(unit) + ' — ' + pagesLabel(doc.pages) + (unit.page ? ' في ' + doc.title + '، صفحة ' + unit.page : '') + '.', doc: doc };
       if (p.doc) return { text: p.doc.title + ' — ' + pagesLabel(p.doc.pages) + '.', doc: p.doc };
       if (subject && subject.booklet) {
         return { text: subject.name + ' — ' + subject.booklet.title + ': ' + pagesLabel(subject.booklet.pages) + '.', doc: subject.booklet };
@@ -488,7 +527,7 @@
       return {
         text: subject.name + ' · ' + unitLine(unit) + ' — ' + lessonsLabel((unit.lessons || []).length) + ':\n' +
           (unit.lessons || []).map(function (l, i) { return '• ' + (i + 1) + '. ' + l.title; }).join('\n') +
-          '\nداخل ' + d.title + ' (' + pagesLabel(d.pages) + ').',
+          '\nداخل ' + unitPlace(unit) + '.',
         doc: d,
       };
     }
@@ -758,6 +797,8 @@
       return { text: 'المكتبة مقسّمة وحدات ودروس مش فصول. المواد: ' +
         subjects.map(function (s) { return s.name + ' (' + unitsLabel(s.units.length) + ')'; }).join('، ') + '.' };
     }
+    var cardOnlyHit = answerCardOnly(p);
+    if (cardOnlyHit) return cardOnlyHit;
     var rawTokens = ' ' + toks(p.raw).join(' ') + ' ';
     var allShapes = /(كل المذكرات|كل الكتب|كل الملفات|اعرض المذكرات|اعرض الكتب|المذكرات كلها|الكتب كلها|المذكرات اللي عندك|الكتب اللي عندك|قولي المذكرات|هات المذكرات|هات الكتب)/;
     if (!p.want.count && (allShapes.test(norm(p.raw)) || wantsAll(p.qt) || / (كل حاجه|كل حاجة|كل الملفات|كلهم|الكل) /.test(rawTokens))) {
