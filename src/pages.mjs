@@ -664,6 +664,7 @@ export function renderAssistant(ctx) {
       unitCount: (subjById[d.subject] && (subjById[d.subject].units || [])
         .filter((u) => u.doc === d.id).length) || 0,
       cover: d.cover,
+      sectionsOnly: !!d.sectionsOnly,
       url: d.url,
       fileUrl: d.fileUrl,
     })),

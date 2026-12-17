@@ -162,6 +162,11 @@ write('all/index.html', renderAll(ctx));
 for (const subject of ctx.subjects) {
   write(path.join('subject', subject.id, 'index.html'), renderSubject(ctx, subject));
 }
+// مذكرات نصها جاي من sidecar (زي المفردات) مفيهاش أرقام صفحات في الفهرس،
+// فالمساعد لازم يقول قسم مش «صفحة».
+for (const d of ctx.documents) {
+  d.sectionsOnly = fs.existsSync(path.join(ROOT, 'content', 'text', d.id + '.json'));
+}
 write('assistant/index.html', renderAssistant(ctx));
 write('404.html', render404(ctx));
 

@@ -185,10 +185,13 @@
         if (tokSim(qt[i], norm(words[w])) < 0.9) continue;
         for (var k = 1; k <= 2; k++) {
           var a = qt[i - k], b = qt[i + k];
-          if (a != null && (ORD[a] != null || ORD['ال' + a] != null)) return ORD[a] != null ? ORD[a] : ORD['ال' + a];
+          // في العربي الرقم بييجي بعد الاسم: «الوحدة الخامسة»، «الدرس التاني».
+          // فبنبص على اللي بعده الأول، وإلا «الدرس التاني في الوحدة الخامسة»
+          // كانت بتاخد التاني على إنها الوحدة.
           if (b != null && (ORD[b] != null || ORD['ال' + b] != null)) return ORD[b] != null ? ORD[b] : ORD['ال' + b];
-          if (a != null && /^[0-9]+$/.test(a)) return Number(a);
+          if (a != null && (ORD[a] != null || ORD['ال' + a] != null)) return ORD[a] != null ? ORD[a] : ORD['ال' + a];
           if (b != null && /^[0-9]+$/.test(b)) return Number(b);
+          if (a != null && /^[0-9]+$/.test(a)) return Number(a);
         }
       }
     }
@@ -455,7 +458,8 @@
     var idx = (u.lessons || []).findIndex(function (l) { return l.code === p.lesson.code; }) + 1;
     return {
       text: s.name + ' · ' + u.name + ' — الدرس ' + (idx || '') + ': ' + p.lesson.title + '.\n' +
-        'موجود في ' + d.title + ' (' + pagesLabel(d.pages) + ')' + (u.page ? ' — صفحة ' + u.page : '') + '.',
+        'موجود في ' + d.title + ' (' + pagesLabel(d.pages) + ')' +
+        (u.page ? (d.sectionsOnly ? ' — كلمات الوحدة، صفحة ' + u.page : ' — صفحة ' + u.page) : '') + '.',
       doc: d,
       lesson: p.lesson,
     };
@@ -826,6 +830,10 @@
   }
   function citeLine(hit) {
     var d = hit.doc;
+    // sidecar = أقسام مش صفحات مطبوعة، فمفيش «صفحة» ولا قفزة لصفحة
+    if (d.sectionsOnly) {
+      return { text: d.title + (hit.h ? ' — ' + hit.h : ''), url: d.fileUrl || d.url || null, doc: docById[d.id] };
+    }
     var url = d.fileUrl ? d.fileUrl + '#page=' + (hit.p + 1) : null;
     var label = d.title + (hit.h ? ' — ' + hit.h : ' — صفحة ' + hit.p);
     return { text: label, url: url, doc: docById[d.id] };
@@ -1224,7 +1232,9 @@
   }
   function showHit(hit, text) {
     var body = snippet(hit.text, hit.termsList, 300);
-    var where = hit.h ? ' — ' + hit.h : ' — صفحة ' + hit.p;
+    var where = hit.doc.sectionsOnly
+      ? (hit.h ? ' — ' + hit.h : '')
+      : (hit.h ? ' — ' + hit.h : ' — صفحة ' + hit.p);
     return say('لقيتها في «' + hit.doc.title + '»' + where + ':\n' + body).then(function () {
       sourceRow(hit);
     });
