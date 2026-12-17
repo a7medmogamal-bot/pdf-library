@@ -581,6 +581,14 @@
     return out.sort(function (a, b) { return b.score - a.score; }).slice(0, 3);
   }
 
+  function lessonFact(doc) {
+    var f = doc && doc.facts || [];
+    for (var i = 0; i < f.length; i++) {
+      if (/درس|دروس|lesson/.test(String(f[i]))) return String(f[i]);
+    }
+    return null;
+  }
+
   function factFor(doc, qt) {
     if (!doc || !doc.facts) return null;
     for (var i = 0; i < doc.facts.length; i++) {
@@ -948,6 +956,13 @@
     var cands = partialDocs(p.qt);
     if (cands.length && (!cands[1] || cands[0].score >= cands[1].score * 1.5)) {
       var cd = cands[0].d;
+      // «كام درس في مذكرة كذا»: المذكرة مش بتطبع عدد دروس — نقول ده بدل عدد الصفحات
+      if (p.want.lessons && !p.unit) {
+        var lf = lessonFact(cd);
+        if (lf) return { text: cd.title + ' — ' + lf + '.', doc: cd };
+        var of = (cd.facts || []).length ? ' · ' + cd.facts.join(' · ') : '';
+        return { text: cd.title + ' — المذكرة مش بتطبع عدد دروس؛ بتطبع ' + pagesLabel(cd.pages) + of + '.', doc: cd };
+      }
       var cfact = p.want.count ? factFor(cd, p.qt) : null;
       if (p.want.count && cfact) return { text: cd.title + ' — ' + cfact + '.', doc: cd };
       if (!p.want.count && cands[0].score >= 1.2) return { text: cd.title + ' — ' + pagesLabel(cd.pages) + ' · ' + cd.size + '.', doc: cd };
@@ -1383,6 +1398,13 @@
     var exact = exactDoc(p);
     if (exact && !p.unit && !p.lesson && questionNumber(p) == null) {
       var fx = p.want.count ? factFor(exact, p.qt) : null;
+      // «كام درس في مذكرة كذا»: المذكرة مش بتطبع عدد دروس
+      if (p.want.lessons && !fx) {
+        var lf2 = lessonFact(exact);
+        if (lf2) return showAnswer({ text: exact.title + ' — ' + lf2 + '.', doc: exact }, text);
+        var of2 = (exact.facts || []).length ? ' · ' + exact.facts.join(' · ') : '';
+        return showAnswer({ text: exact.title + ' — المذكرة مش بتطبع عدد دروس؛ بتطبع ' + pagesLabel(exact.pages) + of2 + '.', doc: exact }, text);
+      }
       return showAnswer({ text: exact.title + (fx ? ' — ' + fx : ' — ' + pagesLabel(exact.pages) + ' · ' + exact.size) + '.', doc: exact }, text);
     }
     var ans = decide(p);
