@@ -67,6 +67,11 @@
     'ايه يعني عايز عاوز يتيمه عايزه ممكن لو كمان بس كل حاجه حاجة عندك عندي ليا ليه فيها فيه بي با ' +
     'the a an of in on to for and or is are what which how many').split(' ');
 
+  // كلمات السؤال (إجابة/سؤال/اشرح/answer/explain) مش محتوى: مش مطلوب نلاقيها
+  // في الصفحة، ولو سيبناها في البحث السؤال بيترفض لمجرد إنها مش في النص.
+  var QSTOP = ('اجابه إجابة سؤال سؤالا اسئله أسئلة حل اشرح اشرحي وضح ناقش قارن اذكر ' +
+    'answer answers question questions explain analyze analyse describe discuss why state mention identify give').split(' ');
+
   function lev(a, b, max) {
     if (Math.abs(a.length - b.length) > max) return max + 1;
     var prev = [], cur, i, j;
@@ -229,7 +234,7 @@
     V.unitsV.forEach(function (x) {
       var best = 0;
       x.phrases.forEach(function (ph) {
-        var isOrdinalOnly = /^[0-9]+$/.test(norm(ph)) || /^ال?(اول|تاني|تالت|رابع|خامس|اخير)/.test(norm(ph));
+        var isOrdinalOnly = /^[0-9]+$/.test(norm(ph)) || /^ال?(اول|اولي|تاني|ثاني|تالت|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر|اخير)/.test(norm(ph));
         if (isOrdinalOnly && !hasUnitWord) return;      // «الترم الأول» مش وحدة
         best = Math.max(best, phraseScore(qt, ph));
       });
@@ -737,9 +742,47 @@
       subjects.map(function (s) { return s.name + ' (' + s.count + ' ملف)'; }).join('، ') + '.');
   }
 
+  // ---------- سؤال وجواب ----------
+  // بلوكات السؤال/الإجابة بتتبني وقت البناء (assets/qa.json) وبتتحمّل بس لما
+  // السؤال يبان سؤال. أوضح من نص الصفحة: السؤال وإجابته في بلوك واحد.
+  var QA = null, QA_P = null;
+  function loadQA() {
+    if (QA) return Promise.resolve(QA);
+    if (!QA_P) {
+      QA_P = fetch('/pdf-library/assets/qa.json')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { QA = j; return QA; })
+        .catch(function () { return null; });
+    }
+    return QA_P;
+  }
+
+  function searchQA(terms, preferDocIds) {
+    if (!QA || !QA.docs || !terms.length) return null;
+    var best = null;
+    Object.keys(QA.docs).forEach(function (id) {
+      var doc = docById[id];
+      if (!doc) return;
+      var bonus = preferDocIds && preferDocIds.indexOf(id) !== -1 ? 1.3 : 1;
+      QA.docs[id].forEach(function (b) {
+        var nt = toks(b.q + ' ' + b.a);
+        var hit = 0;
+        terms.forEach(function (q) {
+          for (var i = 0; i < nt.length; i++) {
+            if (tokSim(q, nt[i]) >= 0.8) { hit += 1; return; }
+          }
+        });
+        if (!hit) return;
+        var sc = (hit / terms.length) * 10 * bonus;
+        if (!best || sc > best.score) best = { doc: doc, block: b, score: sc, hit: hit, terms: terms.length };
+      });
+    });
+    return best;
+  }
+
   function searchIndex(qt, preferDocIds, mustTerm) {
     if (!IDX) return null;
-    var terms = qt.filter(function (t) { return t.length > 2 && STOP.indexOf(t) === -1; });
+    var terms = qt.filter(function (t) { return t.length > 2 && STOP.indexOf(t) === -1 && QSTOP.indexOf(t) === -1; });
     if (!terms.length) return null;
     var best = null;
     Object.keys(IDX.pages).forEach(function (id) {
@@ -793,7 +836,8 @@
   function decide(p) {
     var asksMeaning = /(معني|معنى|يعني|معناها|تعريف|يعني ايه|meaning)/.test(norm(p.raw));
     if (asksMeaning) return null;
-    if (!p.unit && !p.lesson && !p.doc && hasWord(p.qt, ['فصل', 'فصول', 'chapter'])) {
+    var storyish = /(قصة|قصه|الرواية|روايه|story|novel|the lost world)/.test(norm(p.raw));
+    if (!storyish && !p.unit && !p.lesson && !p.doc && hasWord(p.qt, ['فصل', 'فصول', 'chapter'])) {
       return { text: 'المكتبة مقسّمة وحدات ودروس مش فصول. المواد: ' +
         subjects.map(function (s) { return s.name + ' (' + unitsLabel(s.units.length) + ')'; }).join('، ') + '.' };
     }
@@ -1172,6 +1216,15 @@
       sourceRow(hit);
     });
   }
+  function showQA(qa, text) {
+    addUser(text);
+    var b = qa.block;
+    return say('سؤال ' + b.n + ' في «' + qa.doc.title + '» — صفحة ' + b.p + ':\n' + b.q +
+      (b.a ? '\n\nالإجابة: ' + b.a : '')).then(function () {
+      linkRow(qa.doc);
+    });
+  }
+
   function showMiss(p, text) {
     addUser(text);
     var subject = p.subjectId ? subjectById[p.subjectId] : null;
@@ -1255,7 +1308,7 @@
     if (p.doc) prefer.push(p.doc.id);
 
     addUser(text);
-    loadIndex().then(function (idx) {
+    loadIndex().then(function (idx) { return loadQA().then(function () { return idx; }); }).then(function (idx) {
       if (!idx) { return showMiss(p, text); }
       var terms = p.qt.filter(function (t) { return t.length > 2 && STOP.indexOf(t) === -1; });
       var rare = rarestTerm(terms);
@@ -1270,6 +1323,8 @@
       var strongEnough = hit && (hit.hit >= Math.min(2, hit.terms) || (hit.hit === 1 && hit.terms === 1 && hit.score > 6));
       if (meaning && hit && hit.hit >= 1 && /معني|يعني|تعريف/.test(hit.text)) strongEnough = true;
       if (strongEnough) return showHit(hit, text);
+      var qa = searchQA(terms, prefer);
+      if (qa && (qa.hit >= Math.min(2, qa.terms) || (qa.hit === 1 && qa.terms === 1))) return showQA(qa, text);
       return showMiss(p, text);
     });
   }
