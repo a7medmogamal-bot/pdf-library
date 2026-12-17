@@ -103,6 +103,8 @@ function qaBlocks(rawPages) {
   const out = [];
   rawPages.forEach((t, pi) => {
     if (/داخل المذكرة|قبل ما تبدأ/.test(String(t).slice(0, 400))) return;  // صفحات الفهرس
+    const cl = String(t).replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
+    if (cl.split('\n').filter((l) => l.trim()).filter((l) => /^\s*\d{1,3}\s{6,}\S.*·/.test(l)).length >= 6) return;
     let cur = null, mode = null;
     const flush = () => { if (cur && cur.q) out.push(cur); cur = null; mode = null; };
     String(t).split('\n').forEach((line) => {
@@ -182,8 +184,16 @@ for (const doc of documents) {
   try { raw = pageTexts(pdf); } catch (e) { console.warn('  ! فشل استخراج', doc.id, e.message); continue; }
   const drop = dropRunningLines(raw);
   const pages = [];
+  // صفحات الفهرس (رقم صفحة + عنوان + ·) بتلوّث البحث: بتطابق كل حاجة.
+  // بنشيلها من الفهرس نهائي.
+  const tocPage = (t) => {
+    const clean = String(t).replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
+    const lines = clean.split('\n').filter((l) => l.trim());
+    return lines.filter((l) => /^\s*\d{1,3}\s{6,}\S.*·/.test(l)).length >= 6;
+  };
   raw.forEach((text, i) => {
     if (!text.trim()) return;
+    if (tocPage(text)) return;
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
       .filter((l) => !drop.has(l))
       .filter((l) => !/^bogamal\.(vercel\.app|com)$/i.test(l));
